@@ -58,3 +58,8 @@
   .gf-publicar-row .btn { width: 100%; }
   .gf-table select, .gf-table input { font-size: 16px; padding: 10px 8px; }
 }
+
+@media (max-width: 700px) {
+  .gf-table-card .section-heading { flex-direction: column; align-items: stretch; }
+  .gf-table-card .section-heading .btn { width: 100%; }
+}

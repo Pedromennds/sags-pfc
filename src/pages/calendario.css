@@ -123,3 +123,8 @@
 @media (max-width: 480px) {
   .cal-datas-row { grid-template-columns: 1fr; gap: var(--sp-4); }
 }
+
+@media (max-width: 640px) {
+  .cal-nav-row { flex-direction: column; align-items: stretch; }
+  .cal-nav-row > .btn { width: 100%; }
+}

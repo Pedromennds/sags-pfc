@@ -138,3 +138,7 @@
   .sala-numero { font-size: var(--fs-lg); }
   .sala-card:hover { transform: none; }
 }
+
+@media (max-width: 480px) {
+  .salas-filtros select { flex-basis: 100%; }
+}

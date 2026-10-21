@@ -177,3 +177,10 @@
   .sala-detalhe-topo { flex-direction: column; align-items: stretch; }
   .voltar-link { padding: var(--sp-2) 0; }
 }
+
+@media (max-width: 900px) {
+  .sala-info-card { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3) var(--sp-4); }
+  .sala-info-row, .sala-info-row:first-child { border-top: none; padding: 0; }
+  .sala-info-row:nth-child(n+3) { grid-column: 1 / -1; }
+  .sala-info-legenda { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin-top: 0; }
+}

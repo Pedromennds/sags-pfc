@@ -351,3 +351,13 @@ body { -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
   .mr-btn-cancelar { height: 44px; }
   .section-heading { gap: var(--sp-3); }
 }
+
+/* `.field label` (display:block) sobrescrevia o flex das linhas de checkbox */
+.field .checkbox-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+.field .checkbox-row input[type="checkbox"] { padding: 0; margin: 0; }
