@@ -73,3 +73,16 @@
   .mr-item-actions { width: 100%; justify-content: space-between; }
 }
 
+
+@media (max-width: 640px) {
+  .mr-filtros { flex-wrap: nowrap; overflow-x: auto; margin-right: calc(var(--page-gutter) * -1); padding-right: var(--page-gutter); scrollbar-width: none; }
+  .mr-filtros::-webkit-scrollbar { display: none; }
+  .mr-filtro-chip { white-space: nowrap; flex-shrink: 0; }
+  .mr-busca-row { flex-direction: column; }
+  .mr-busca { min-width: 0; }
+  .mr-data-field { width: 100%; height: 44px; }
+  .mr-data-field input { flex: 1; min-width: 0; font-size: 16px; }
+  .mr-item { padding: var(--sp-4); }
+  .mr-item-actions { flex-wrap: wrap; }
+  .mr-item-actions .mr-btn-cancelar { flex: 1; }
+}

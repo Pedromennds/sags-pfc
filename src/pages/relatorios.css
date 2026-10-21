@@ -36,3 +36,10 @@
 @media (max-width: 480px) {
   .rel-stats { grid-template-columns: 1fr; }
 }
+
+@media (max-width: 700px) {
+  .rel-toolbar .btn { width: 100%; }
+  .rel-stat { padding: var(--sp-3); }
+  .rel-stat strong { font-size: 1.4rem; }
+  .rel-chart-card { padding: var(--sp-4); overflow-x: auto; }
+}

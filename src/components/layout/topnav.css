@@ -75,3 +75,8 @@
 @media (max-width: 480px) {
   .topnav-inner { gap: var(--sp-2); }
 }
+
+@media (max-width: 900px) {
+  .topnav-menu-btn { width: 40px; height: 40px; margin-left: -8px; }
+  .topnav-brand-logo { height: 38px; }
+}

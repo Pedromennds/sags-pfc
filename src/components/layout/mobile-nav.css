@@ -78,3 +78,10 @@
 }
 
 .mobile-nav-logo { height: 36px; width: auto; }
+
+.mobile-nav {
+  width: min(280px, 85vw);
+  padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.mobile-nav-link { padding: 12px; }

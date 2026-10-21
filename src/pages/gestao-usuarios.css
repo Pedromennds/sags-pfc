@@ -50,3 +50,15 @@
 }
 
 .gu-acoes { display: flex; gap: 4px; justify-self: end; }
+
+@media (max-width: 900px) {
+  .gu-item { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .gu-info { min-width: 0; }
+  .gu-nome, .gu-email { overflow: hidden; text-overflow: ellipsis; }
+  .gu-papel { grid-column: 2 / -1; grid-row: 2; }
+  .gu-acoes { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 700px) {
+  .gu-item { padding: var(--sp-4); gap: var(--sp-3); }
+  .gu-modal { max-width: none; }
+}

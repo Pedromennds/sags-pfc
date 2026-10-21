@@ -319,3 +319,35 @@ img { max-width: 100%; display: block; }
 /* Botão de ação destrutiva preenchido (confirmar exclusão/cancelamento) */
 .btn-perigo { background: var(--color-red); color: #fff; }
 .btn-perigo:hover { background: #8f1e18; }
+
+/* ---------- Ajustes mobile ---------- */
+html { -webkit-text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+
+@media (max-width: 700px) {
+  /* 16px evita o zoom automático do iOS ao focar em campos */
+  .field input, .field select, .field textarea,
+  .salas-filtros select, .gf-csv-textarea { font-size: 16px; }
+
+  /* Alvos de toque mais confortáveis */
+  .btn { height: 44px; }
+  .btn-sm { height: 36px; }
+  .checkbox-row { padding: 12px; }
+  .checkbox-row input[type="checkbox"] { width: 20px; height: 20px; }
+  .reserva-modal-close { width: 40px; height: 40px; }
+
+  /* Modais viram painel que desliza de baixo e rola quando o conteúdo é longo */
+  .reserva-modal-backdrop { align-items: flex-end; padding: 0; }
+  .reserva-modal {
+    max-width: none;
+    max-height: 92dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  }
+  .reserva-modal-actions { flex-direction: column-reverse; }
+  .reserva-modal-actions .btn,
+  .reserva-modal-actions .mr-btn-cancelar { width: 100%; }
+  .mr-btn-cancelar { height: 44px; }
+  .section-heading { gap: var(--sp-3); }
+}

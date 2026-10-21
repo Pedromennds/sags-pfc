@@ -57,3 +57,8 @@
   color: var(--color-primary-dark);
   font-weight: 600;
 }
+
+@media (max-width: 700px) {
+  .admin-select { width: 100%; }
+  .admin-select-item { padding: 12px; }
+}

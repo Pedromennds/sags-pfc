@@ -37,3 +37,9 @@
 @media (max-width: 800px) {
   .perfil-grid { grid-template-columns: 1fr; }
 }
+
+@media (max-width: 560px) {
+  .perfil-cabecalho, .perfil-card { padding: var(--sp-4); }
+  .perfil-nome { overflow-wrap: anywhere; }
+  .perfil-card .btn { width: 100%; }
+}

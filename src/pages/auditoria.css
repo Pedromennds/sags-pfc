@@ -23,3 +23,8 @@
   .aud-item { flex-wrap: wrap; }
   .aud-quando { width: 100%; padding-left: 50px; }
 }
+
+@media (max-width: 640px) {
+  .aud-item { padding: var(--sp-4); gap: var(--sp-3); }
+  .aud-quando { padding-left: 48px; }
+}

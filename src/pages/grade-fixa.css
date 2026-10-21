@@ -52,3 +52,9 @@
   flex-wrap: wrap;
 }
 .gf-publicar-row p { font-size: var(--fs-xs); color: var(--color-ink-faint); }
+
+@media (max-width: 700px) {
+  .gf-import-card, .gf-table-card { padding: var(--sp-4); }
+  .gf-publicar-row .btn { width: 100%; }
+  .gf-table select, .gf-table input { font-size: 16px; padding: 10px 8px; }
+}

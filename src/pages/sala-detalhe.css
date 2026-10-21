@@ -158,3 +158,22 @@
 @media (max-width: 480px) {
   .sala-detalhe-topo .btn { width: 100%; }
 }
+
+/* Coluna de horários fixa durante a rolagem lateral da grade */
+.hg-hora, .hg-corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+@media (max-width: 700px) {
+  .horario-grid-card { padding: var(--sp-3); }
+  .sala-info-card { padding: var(--sp-4); }
+  .hg-slot { height: 44px; }
+  .horario-grid { min-width: 560px; }
+  .hg-cell { padding: 8px 6px; }
+}
+@media (max-width: 480px) {
+  .sala-detalhe-topo { flex-direction: column; align-items: stretch; }
+  .voltar-link { padding: var(--sp-2) 0; }
+}

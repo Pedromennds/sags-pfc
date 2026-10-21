@@ -110,3 +110,16 @@
 }
 
 .cal-dia.tem-excecao { background: var(--color-primary-soft); }
+
+@media (max-width: 640px) {
+  .cal-item { padding: var(--sp-4); flex-wrap: wrap; }
+  .cal-nav-row { justify-content: center; }
+  .cal-nav { width: 100%; justify-content: space-between; }
+  .cal-nav h2 { min-width: 0; flex: 1; font-size: var(--fs-md); }
+  .cal-nav-seta { width: 40px; height: 40px; }
+  .cal-grid-card { padding: var(--sp-2); }
+  .cal-dia-numero { width: 22px; height: 22px; font-size: var(--fs-xs); }
+}
+@media (max-width: 480px) {
+  .cal-datas-row { grid-template-columns: 1fr; gap: var(--sp-4); }
+}

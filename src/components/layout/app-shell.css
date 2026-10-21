@@ -15,3 +15,7 @@
   margin: 0 auto;
   padding: 0 var(--page-gutter);
 }
+
+@media (max-width: 700px) {
+  .app-content { padding-bottom: var(--sp-6); }
+}

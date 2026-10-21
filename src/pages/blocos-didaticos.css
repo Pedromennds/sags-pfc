@@ -25,3 +25,11 @@
   border: 1px solid var(--color-red);
 }
 .btn-danger-ghost-outline:hover { background: var(--color-red-soft); }
+
+@media (max-width: 560px) {
+  .bd-item { padding: var(--sp-4); flex-wrap: wrap; }
+  .bd-icon { width: 44px; height: 44px; }
+  .bd-nome { font-size: var(--fs-md); }
+  .bd-acoes { width: 100%; }
+  .bd-acoes .btn { flex: 1; }
+}

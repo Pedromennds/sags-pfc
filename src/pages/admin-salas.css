@@ -29,3 +29,12 @@
   color: var(--color-slate);
   margin-top: 8px;
 }
+
+.as-table { min-width: 620px; }
+.as-table td { vertical-align: middle; }
+@media (max-width: 700px) {
+  .as-toolbar .btn { width: 100%; }
+  .as-table th, .as-table td { padding: var(--sp-3); }
+  .as-icon-btn { width: 40px; height: 40px; }
+  .as-acoes { gap: 0; }
+}

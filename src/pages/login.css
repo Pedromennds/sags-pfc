@@ -90,3 +90,16 @@
   .login-page { grid-template-columns: 1fr; }
   .login-destaque { display: none; }
 }
+
+@media (max-width: 900px) {
+  .login-page { min-height: 100dvh; }
+  .login-painel { align-items: flex-start; padding: var(--sp-6) var(--sp-4); }
+  .login-conteudo { max-width: 440px; }
+}
+@media (max-width: 480px) {
+  .login-marca { margin-bottom: var(--sp-5); }
+  .login-marca-logo { height: 44px; }
+  .login-form .field input { height: 46px; font-size: 16px; }
+  .login-entrar { height: 46px; }
+  .login-persona select { height: 44px; font-size: 16px; }
+}

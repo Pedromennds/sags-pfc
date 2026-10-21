@@ -65,3 +65,9 @@
 @media (max-width: 900px) {
   .user-menu-nome, .user-menu-seta { display: none; }
 }
+
+@media (max-width: 900px) {
+  .user-menu-painel { width: min(260px, calc(100vw - 32px)); }
+  .user-menu-trigger { padding: 2px; }
+  .user-menu-item { padding: 12px; }
+}
