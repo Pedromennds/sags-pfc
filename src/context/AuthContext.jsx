@@ -1,40 +1,53 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { usuarios } from '../data/mockData'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { auth, getToken } from '../lib/api'
 
 const AuthContext = createContext(null)
-const CHAVE_STORAGE = 'sags:usuarioAtualId'
-
-function lerSessaoSalva() {
-  try {
-    return localStorage.getItem(CHAVE_STORAGE)
-  } catch {
-    return null
-  }
-}
 
 export function AuthProvider({ children }) {
-  // Sessão começa vazia: sem usuário salvo, o sistema exige login antes de qualquer tela interna
-  const [usuarioAtualId, setUsuarioAtualId] = useState(lerSessaoSalva)
+  const [usuarioAtual, setUsuarioAtual] = useState(null)
+  // Enquanto confere se existe uma sessão salva (token no localStorage),
+  // ninguém pode ser redirecionado pra /login por engano.
+  const [carregando, setCarregando] = useState(true)
 
-  const usuarioAtual = usuarios.find((u) => u.id === usuarioAtualId) ?? null
-  const estaAutenticado = usuarioAtual !== null
-
-  const entrarComo = useCallback((id) => {
-    setUsuarioAtualId(id)
-    try {
-      localStorage.setItem(CHAVE_STORAGE, id)
-    } catch {
-      // localStorage indisponível — sessão continua funcionando só em memória
+  useEffect(() => {
+    let cancelado = false
+    async function restaurarSessao() {
+      if (!getToken()) {
+        setCarregando(false)
+        return
+      }
+      try {
+        const usuario = await auth.me()
+        if (!cancelado) setUsuarioAtual(usuario)
+      } catch {
+        // token inválido/expirado — segue sem sessão, Login cuida do resto
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    restaurarSessao()
+    return () => {
+      cancelado = true
     }
   }, [])
 
+  const entrar = useCallback(async (email, senha) => {
+    const usuario = await auth.login(email, senha)
+    setUsuarioAtual(usuario)
+    return usuario
+  }, [])
+
   const sair = useCallback(() => {
-    setUsuarioAtualId(null)
-    try {
-      localStorage.removeItem(CHAVE_STORAGE)
-    } catch {
-      // nada a limpar
-    }
+    setUsuarioAtual(null)
+    auth.logout().catch(() => {
+      // mesmo se a chamada de logout falhar, a sessão local já foi encerrada
+    })
+  }, [])
+
+  const trocarSenha = useCallback(async (senhaAtual, senhaNova) => {
+    const usuario = await auth.trocarSenha(senhaAtual, senhaNova)
+    setUsuarioAtual(usuario)
+    return usuario
   }, [])
 
   const possuiPermissao = useCallback(
@@ -42,9 +55,21 @@ export function AuthProvider({ children }) {
     [usuarioAtual],
   )
 
+  const estaAutenticado = usuarioAtual !== null
+  const deveAlterarSenha = Boolean(usuarioAtual?.deve_alterar_senha)
+
   const value = useMemo(
-    () => ({ usuarioAtual, estaAutenticado, entrarComo, sair, possuiPermissao, personasDisponiveis: usuarios }),
-    [usuarioAtual, estaAutenticado, entrarComo, sair, possuiPermissao],
+    () => ({
+      usuarioAtual,
+      estaAutenticado,
+      deveAlterarSenha,
+      carregando,
+      entrar,
+      sair,
+      trocarSenha,
+      possuiPermissao,
+    }),
+    [usuarioAtual, estaAutenticado, deveAlterarSenha, carregando, entrar, sair, trocarSenha, possuiPermissao],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

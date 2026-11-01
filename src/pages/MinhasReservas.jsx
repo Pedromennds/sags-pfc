@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapPin, Clock3, Search } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
-import { minhasReservas as dadosIniciais } from '../data/mockData'
-import { useAudit } from '../context/AuditContext'
+import { ApiError, reservasApi } from '../lib/api'
 import { useToast } from '../context/ToastContext'
-import { useAuth } from '../context/AuthContext'
 import './minhas-reservas.css'
 
 const filtros = [
@@ -17,48 +15,73 @@ const filtros = [
 ]
 
 const statusLabel = { confirmada: 'Confirmada', pendente: 'Pendente', concluida: 'Concluída', cancelada: 'Cancelada' }
+const diaLabel = { seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' }
 
 export default function MinhasReservas() {
-  const [reservas, setReservas] = useState(dadosIniciais)
+  const [reservas, setReservas] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
   const [filtro, setFiltro] = useState('todas')
   const [busca, setBusca] = useState('')
   const [dataDe, setDataDe] = useState('')
   const [dataAte, setDataAte] = useState('')
-  const { registrar } = useAudit()
   const mostrarToast = useToast()
-  const { usuarioAtual } = useAuth()
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      setErro('')
+      try {
+        const lista = await reservasApi.listar({ minhas: true })
+        if (!cancelado) setReservas(lista)
+      } catch (e) {
+        if (!cancelado) setErro(e instanceof ApiError ? e.message : 'Não foi possível carregar suas reservas.')
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => { cancelado = true }
+  }, [])
 
   const listaFiltrada = useMemo(() => {
     return reservas.filter((r) => {
       const matchStatus = filtro === 'todas' || r.status === filtro
       const termo = busca.trim().toLowerCase()
-      const matchBusca = !termo || r.sala.toLowerCase().includes(termo) || (r.tipo === 'fixa' ? r.nomeMateria : r.motivo)?.toLowerCase().includes(termo)
-      const matchDe = !dataDe || r.data >= dataDe
-      const matchAte = !dataAte || r.data <= dataAte
+      const titulo = r.tipo === 'fixa' ? r.nome_materia : r.motivo
+      const matchBusca = !termo || r.sala_numero?.toLowerCase().includes(termo) || titulo?.toLowerCase().includes(termo)
+      // Aula fixa é recorrente (sem data específica) — o filtro de período só vale pra avulsas.
+      const matchDe = r.tipo === 'fixa' || !dataDe || r.data >= dataDe
+      const matchAte = r.tipo === 'fixa' || !dataAte || r.data <= dataAte
       return matchStatus && matchBusca && matchDe && matchAte
     })
   }, [reservas, filtro, busca, dataDe, dataAte])
 
   // Cancelar exige justificativa, que segue para a auditoria junto com a reserva
   const [reservaParaCancelar, setReservaParaCancelar] = useState(null)
+  const [cancelando, setCancelando] = useState(false)
 
-  function confirmarCancelamento(motivoCancelamento) {
+  async function confirmarCancelamento(motivoCancelamento) {
     const r = reservaParaCancelar
-    setReservas((prev) => prev.map((item) => item.id === r.id ? { ...item, status: 'cancelada' } : item))
-    registrar({
-      ator: usuarioAtual.nome,
-      acao: 'cancelou',
-      alvo: r.tipo === 'fixa' ? r.nomeMateria : r.motivo,
-      detalhe: `${r.sala} · ${r.horario} · Motivo: ${motivoCancelamento}`,
-    })
-    mostrarToast('Reserva cancelada. A sala foi liberada automaticamente.', 'info')
-    setReservaParaCancelar(null)
+    setCancelando(true)
+    try {
+      await reservasApi.cancelar(r.id, motivoCancelamento)
+      setReservas((prev) => prev.map((item) => item.id === r.id ? { ...item, status: 'cancelada' } : item))
+      mostrarToast('Reserva cancelada. A sala foi liberada automaticamente.', 'info')
+      setReservaParaCancelar(null)
+    } catch (e) {
+      mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível cancelar a reserva.', 'aviso')
+    } finally {
+      setCancelando(false)
+    }
   }
 
   return (
     <>
-      <Topbar title="Minhas solicitações" subtitle={`${reservas.length} reservas no total`} />
+      <Topbar title="Minhas solicitações" subtitle={carregando ? 'Carregando…' : `${reservas.length} reservas no total`} />
       <div className="page-body">
+        {erro && <p className="login-erro" role="alert">{erro}</p>}
         <div className="mr-filtros">
           {filtros.map((f) => (
             <button key={f.id} className={`mr-filtro-chip ${filtro === f.id ? 'is-active' : ''}`} onClick={() => setFiltro(f.id)}>
@@ -92,17 +115,23 @@ export default function MinhasReservas() {
             <div key={r.id} className="card mr-item">
               <div className="mr-item-main">
                 <div className="mr-item-titulo">
-                  <p className="mr-finalidade">{r.tipo === 'fixa' ? r.nomeMateria : r.motivo}</p>
+                  <p className="mr-finalidade">{r.tipo === 'fixa' ? r.nome_materia : r.motivo}</p>
                   <span className={`mr-tipo-tag ${r.tipo === 'fixa' ? 'is-fixa' : 'is-avulsa'}`}>
                     {r.tipo === 'fixa' ? 'Aula fixa' : 'Avulsa'}
                   </span>
                 </div>
                 {r.tipo === 'fixa' && (
-                  <p className="mr-materia-info">{r.codigoMateria} · Prof. {r.professorResponsavel}</p>
+                  <p className="mr-materia-info">{r.codigo_materia} · Prof. {r.professor_responsavel}</p>
                 )}
                 <div className="mr-meta">
-                  <span><MapPin size={13} /> {r.sala}</span>
-                  <span><Clock3 size={13} /> {new Date(r.data + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })} · {r.horario}</span>
+                  <span><MapPin size={13} /> {r.sala_numero} · {r.bloco_nome}</span>
+                  <span>
+                    <Clock3 size={13} />{' '}
+                    {r.tipo === 'fixa'
+                      ? `${diaLabel[r.dia_semana] ?? r.dia_semana} (toda semana)`
+                      : new Date(`${r.data}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })
+                    } · {r.horario_label}
+                  </span>
                 </div>
               </div>
               <div className="mr-item-actions">
@@ -114,7 +143,7 @@ export default function MinhasReservas() {
               </div>
             </div>
           ))}
-          {listaFiltrada.length === 0 && (
+          {!carregando && listaFiltrada.length === 0 && (
             <div className="card empty-state">
               <p>Nenhuma reserva encontrada com esse filtro.</p>
             </div>
@@ -124,8 +153,8 @@ export default function MinhasReservas() {
       {reservaParaCancelar && (
         <ConfirmDialog
           titulo="Cancelar reserva"
-          mensagem={`${reservaParaCancelar.tipo === 'fixa' ? reservaParaCancelar.nomeMateria : reservaParaCancelar.motivo} · ${reservaParaCancelar.sala}. A sala será liberada para outras solicitações.`}
-          textoConfirmar="Cancelar reserva"
+          mensagem={`${reservaParaCancelar.tipo === 'fixa' ? reservaParaCancelar.nome_materia : reservaParaCancelar.motivo} · Sala ${reservaParaCancelar.sala_numero}. A sala será liberada para outras solicitações.`}
+          textoConfirmar={cancelando ? 'Cancelando…' : 'Cancelar reserva'}
           exigirMotivo
           rotuloMotivo="Por que você está cancelando?"
           placeholderMotivo="Ex: A atividade foi remarcada."

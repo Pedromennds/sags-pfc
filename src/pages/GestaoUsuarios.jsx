@@ -1,30 +1,65 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, X, ShieldCheck } from 'lucide-react'
 import AdminLayout from '../components/admin/AdminLayout'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useAuth } from '../context/AuthContext'
-import { useAudit } from '../context/AuditContext'
 import { useToast } from '../context/ToastContext'
-import { usuarios as dadosIniciais, permissoesDisponiveis } from '../data/mockData'
+import { ApiError, permissoesApi, usuariosApi } from '../lib/api'
 import './gestao-usuarios.css'
 
-const vazio = { nome: '', email: '', papel: '', permissoes: [] }
+const vazio = { nome: '', email: '', papel: '', permissoes: [], senhaInicial: '' }
 
 export default function GestaoUsuarios() {
-  const [usuarios, setUsuarios] = useState(dadosIniciais)
+  const [usuarios, setUsuarios] = useState([])
+  const [permissoesDisponiveis, setPermissoesDisponiveis] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erroLista, setErroLista] = useState('')
+
   const [modalAberto, setModalAberto] = useState(false)
   const [editando, setEditando] = useState(null)
   const [form, setForm] = useState(vazio)
+  const [erroForm, setErroForm] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
+  const mostrarToast = useToast()
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      setErroLista('')
+      try {
+        const [listaUsuarios, listaPermissoes] = await Promise.all([
+          usuariosApi.listar(),
+          permissoesApi.listar(),
+        ])
+        if (cancelado) return
+        setUsuarios(listaUsuarios)
+        // mantém o shape {id, label} que o resto da tela já usa, com id = codigo
+        setPermissoesDisponiveis(listaPermissoes.map((p) => ({ id: p.codigo, label: p.nome })))
+      } catch (e) {
+        if (!cancelado) setErroLista(e instanceof ApiError ? e.message : 'Não foi possível carregar os usuários.')
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => {
+      cancelado = true
+    }
+  }, [])
 
   function abrirNovo() {
     setEditando(null)
     setForm(vazio)
+    setErroForm('')
     setModalAberto(true)
   }
 
   function abrirEdicao(usuario) {
     setEditando(usuario.id)
-    setForm({ nome: usuario.nome, email: usuario.email, papel: usuario.papel, permissoes: usuario.permissoes })
+    setForm({ nome: usuario.nome, email: usuario.email, papel: usuario.papel, permissoes: usuario.permissoes, senhaInicial: '' })
+    setErroForm('')
     setModalAberto(true)
   }
 
@@ -36,28 +71,57 @@ export default function GestaoUsuarios() {
   }
 
   // Exclusão: somente administradores (permissão gerenciar_usuarios), exige justificativa
-  // e fica registrada na auditoria. Ninguém pode excluir a própria conta.
+  // e fica registrada na auditoria pelo próprio backend. Ninguém pode excluir a própria conta
+  // — "excluir" aqui na verdade desativa o acesso, as reservas/histórico do usuário permanecem.
   const { usuarioAtual, possuiPermissao } = useAuth()
-  const { registrar } = useAudit()
-  const mostrarToast = useToast()
   const [usuarioParaExcluir, setUsuarioParaExcluir] = useState(null)
+  const [excluindo, setExcluindo] = useState(false)
   const podeExcluir = possuiPermissao('gerenciar_usuarios')
 
-  function confirmarExclusao(motivo) {
-    setUsuarios((prev) => prev.filter((u) => u.id !== usuarioParaExcluir.id))
-    registrar({ ator: usuarioAtual.nome, acao: 'excluiu', alvo: `usuário ${usuarioParaExcluir.nome}`, detalhe: `Motivo: ${motivo}` })
-    mostrarToast(`Usuário ${usuarioParaExcluir.nome} excluído.`, 'info')
-    setUsuarioParaExcluir(null)
+  async function confirmarExclusao(motivo) {
+    setExcluindo(true)
+    try {
+      await usuariosApi.desativar(usuarioParaExcluir.id, motivo)
+      setUsuarios((prev) => prev.filter((u) => u.id !== usuarioParaExcluir.id))
+      mostrarToast(`Usuário ${usuarioParaExcluir.nome} excluído.`, 'info')
+      setUsuarioParaExcluir(null)
+    } catch (e) {
+      mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível excluir o usuário.', 'aviso')
+    } finally {
+      setExcluindo(false)
+    }
   }
 
-  function salvar(e) {
+  async function salvar(e) {
     e.preventDefault()
-    if (editando) {
-      setUsuarios((prev) => prev.map((u) => u.id === editando ? { ...u, ...form } : u))
-    } else {
-      setUsuarios((prev) => [{ id: `usr-${Date.now()}`, ...form }, ...prev])
+    setErroForm('')
+    setSalvando(true)
+    try {
+      if (editando) {
+        const atualizado = await usuariosApi.atualizar(editando, {
+          nome: form.nome,
+          papel: form.papel,
+          permissoes: form.permissoes,
+        })
+        setUsuarios((prev) => prev.map((u) => (u.id === editando ? atualizado : u)))
+        mostrarToast(`Usuário ${atualizado.nome} atualizado.`, 'sucesso')
+      } else {
+        const criado = await usuariosApi.criar({
+          nome: form.nome,
+          email: form.email,
+          papel: form.papel,
+          permissoes: form.permissoes,
+          senhaInicial: form.senhaInicial,
+        })
+        setUsuarios((prev) => [criado, ...prev])
+        mostrarToast(`Usuário ${criado.nome} criado. Avise a senha inicial a ele(a) — será exigida a troca no primeiro acesso.`, 'sucesso')
+      }
+      setModalAberto(false)
+    } catch (e) {
+      setErroForm(e instanceof ApiError ? e.message : 'Não foi possível salvar o usuário.')
+    } finally {
+      setSalvando(false)
     }
-    setModalAberto(false)
   }
 
   return (
@@ -68,6 +132,10 @@ export default function GestaoUsuarios() {
         </button>
       </div>
 
+        {erroLista && <p className="login-erro" role="alert">{erroLista}</p>}
+        {carregando ? (
+          <p className="sala-sem-recurso">Carregando usuários…</p>
+        ) : (
         <div className="gu-lista">
           {usuarios.map((usuario) => (
             <div key={usuario.id} className="card gu-item">
@@ -96,6 +164,7 @@ export default function GestaoUsuarios() {
             </div>
           ))}
         </div>
+        )}
 
       {modalAberto && (
         <div className="reserva-modal-backdrop" onClick={() => setModalAberto(false)}>
@@ -111,8 +180,33 @@ export default function GestaoUsuarios() {
               </div>
               <div className="field">
                 <label htmlFor="email">E-mail institucional</label>
-                <input id="email" type="email" required placeholder="nome@ufcat.edu.br" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  disabled={Boolean(editando)}
+                  placeholder="nome@ufcat.edu.br"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                />
+                {editando && <p className="login-aviso">O e-mail não pode ser alterado depois de criado.</p>}
               </div>
+              {!editando && (
+                <div className="field">
+                  <label htmlFor="senhaInicial">Senha inicial</label>
+                  <input
+                    id="senhaInicial"
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Mínimo de 8 caracteres"
+                    value={form.senhaInicial}
+                    onChange={(e) => setForm({ ...form, senhaInicial: e.target.value })}
+                    autoComplete="new-password"
+                  />
+                  <p className="login-aviso">Repasse essa senha ao usuário — ele(a) será obrigado(a) a trocá-la no primeiro acesso.</p>
+                </div>
+              )}
               <div className="field">
                 <label htmlFor="papel">Papel</label>
                 <input id="papel" required placeholder="Ex: Docente, Secretaria de curso, Setor PROGRAD" value={form.papel} onChange={(e) => setForm({ ...form, papel: e.target.value })} />
@@ -128,9 +222,12 @@ export default function GestaoUsuarios() {
                   ))}
                 </div>
               </div>
+              {erroForm && <p className="login-erro" role="alert">{erroForm}</p>}
               <div className="reserva-modal-actions">
                 <button type="button" className="btn btn-secondary" onClick={() => setModalAberto(false)}>Cancelar</button>
-                <button type="submit" className="btn btn-primary">Salvar usuário</button>
+                <button type="submit" className="btn btn-primary" disabled={salvando}>
+                  {salvando ? 'Salvando…' : 'Salvar usuário'}
+                </button>
               </div>
             </form>
           </div>

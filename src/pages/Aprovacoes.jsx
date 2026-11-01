@@ -2,56 +2,80 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, X, MapPin, AlertTriangle, Search } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
-import { reservas as dadosIniciais, salas, blocos, horarios, diasSemana } from '../data/mockData'
+import { ApiError, reservasApi } from '../lib/api'
 import { horasUteisDesde, formatarEspera } from '../lib/tempoUtil'
-import { useAudit } from '../context/AuditContext'
 import { useToast } from '../context/ToastContext'
-import { useAuth } from '../context/AuthContext'
 import './aprovacoes.css'
+
+const diaLabel = { seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' }
 
 function formatarDataCurta(iso) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 export default function Aprovacoes() {
-  const [reservas, setReservas] = useState(dadosIniciais)
+  const [reservas, setReservas] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
   const [searchParams] = useSearchParams()
   const destacarId = searchParams.get('id')
   const refsItens = useRef({})
-  const { registrar } = useAudit()
   const mostrarToast = useToast()
-  const { usuarioAtual } = useAuth()
 
   const [busca, setBusca] = useState('')
   const [recusandoId, setRecusandoId] = useState(null)
   const [motivoRecusa, setMotivoRecusa] = useState('')
+  const [processandoId, setProcessandoId] = useState(null)
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      setErro('')
+      try {
+        const lista = await reservasApi.listar({ status: 'pendente' })
+        if (!cancelado) setReservas(lista)
+      } catch (e) {
+        if (!cancelado) setErro(e instanceof ApiError ? e.message : 'Não foi possível carregar as solicitações.')
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => { cancelado = true }
+  }, [])
 
   const pendentes = [...reservas]
     .filter((r) => r.status === 'pendente')
     .filter((r) => {
       const termo = busca.trim().toLowerCase()
       if (!termo) return true
-      const sala = salas.find((s) => s.id === r.salaId)
-      const titulo = r.tipo === 'fixa' ? r.nomeMateria : r.motivo
+      const titulo = r.tipo === 'fixa' ? r.nome_materia : r.motivo
       return (
-        sala?.numero.includes(termo) ||
-        r.usuario.toLowerCase().includes(termo) ||
+        r.sala_numero?.toLowerCase().includes(termo) ||
+        r.usuario_nome?.toLowerCase().includes(termo) ||
         titulo?.toLowerCase().includes(termo)
       )
     })
-    .sort((a, b) => horasUteisDesde(b.solicitadoEm ?? 0) - horasUteisDesde(a.solicitadoEm ?? 0))
+    .sort((a, b) => horasUteisDesde(b.solicitado_em ?? 0) - horasUteisDesde(a.solicitado_em ?? 0))
 
   useEffect(() => {
-    if (destacarId && refsItens.current[destacarId]) {
-      refsItens.current[destacarId].scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (destacarId && refsItens.current[String(destacarId)]) {
+      refsItens.current[String(destacarId)].scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [destacarId])
+  }, [destacarId, pendentes.length])
 
-  function aprovar(r, sala) {
-    const alvo = r.tipo === 'fixa' ? r.nomeMateria : r.motivo
-    setReservas((prev) => prev.map((item) => item.id === r.id ? { ...item, status: 'confirmada' } : item))
-    registrar({ ator: usuarioAtual.nome, acao: 'aprovou', alvo, detalhe: `Sala ${sala?.numero} · solicitado por ${r.usuario}` })
-    mostrarToast('Solicitação aprovada e o solicitante será avisado por e-mail.', 'sucesso')
+  async function aprovar(r) {
+    setProcessandoId(r.id)
+    try {
+      await reservasApi.aprovar(r.id)
+      setReservas((prev) => prev.filter((item) => item.id !== r.id))
+      mostrarToast('Solicitação aprovada e o solicitante será avisado.', 'sucesso')
+    } catch (e) {
+      mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível aprovar a solicitação.', 'aviso')
+    } finally {
+      setProcessandoId(null)
+    }
   }
 
   function abrirRecusa(id) {
@@ -59,24 +83,30 @@ export default function Aprovacoes() {
     setMotivoRecusa('')
   }
 
-  function confirmarRecusa() {
+  async function confirmarRecusa() {
     const r = pendentes.find((item) => item.id === recusandoId)
     if (!r || !motivoRecusa.trim()) return
-    const sala = salas.find((s) => s.id === r.salaId)
-    const alvo = r.tipo === 'fixa' ? r.nomeMateria : r.motivo
-    setReservas((prev) => prev.map((item) => item.id === r.id ? { ...item, status: 'cancelada' } : item))
-    registrar({ ator: usuarioAtual.nome, acao: 'recusou', alvo, detalhe: `Sala ${sala?.numero} · motivo: ${motivoRecusa.trim()}` })
-    mostrarToast('Solicitação recusada. O solicitante será avisado por e-mail.', 'info')
-    setRecusandoId(null)
-    setMotivoRecusa('')
+    setProcessandoId(r.id)
+    try {
+      await reservasApi.recusar(r.id, motivoRecusa.trim())
+      setReservas((prev) => prev.filter((item) => item.id !== r.id))
+      mostrarToast('Solicitação recusada. O solicitante será avisado.', 'info')
+      setRecusandoId(null)
+      setMotivoRecusa('')
+    } catch (e) {
+      mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível recusar a solicitação.', 'aviso')
+    } finally {
+      setProcessandoId(null)
+    }
   }
 
   const recusando = pendentes.find((item) => item.id === recusandoId)
 
   return (
     <>
-      <Topbar title="Solicitações de aprovação" subtitle={`${pendentes.length} solicitações aguardando decisão`} />
+      <Topbar title="Solicitações de aprovação" subtitle={carregando ? 'Carregando…' : `${pendentes.length} solicitações aguardando decisão`} />
       <div className="page-body">
+        {erro && <p className="login-erro" role="alert">{erro}</p>}
         <div className="salas-busca ap-busca card">
           <Search size={16} />
           <input
@@ -87,27 +117,24 @@ export default function Aprovacoes() {
           />
         </div>
 
-        {pendentes.length === 0 ? (
+        {!carregando && pendentes.length === 0 ? (
           <div className="card empty-state">
             <p>Nenhuma solicitação pendente encontrada.</p>
           </div>
         ) : (
           <div className="ap-lista">
             {pendentes.map((r) => {
-              const sala = salas.find((s) => s.id === r.salaId)
-              const bloco = blocos.find((b) => b.id === sala?.blocoId)
-              const dia = diasSemana.find((d) => d.id === r.diaId)
-              const horario = horarios.find((h) => h.id === r.horarioId)
-              const horasEspera = r.solicitadoEm ? horasUteisDesde(r.solicitadoEm) : 0
+              const horasEspera = r.solicitado_em ? horasUteisDesde(r.solicitado_em) : 0
               const atrasada = horasEspera >= 24
               const ehFixa = r.tipo === 'fixa'
-              const titulo = ehFixa ? `${r.codigoMateria} · ${r.nomeMateria}` : r.motivo
+              const titulo = ehFixa ? `${r.codigo_materia} · ${r.nome_materia}` : r.motivo
+              const processando = processandoId === r.id
 
               return (
                 <div
                   key={r.id}
-                  ref={(el) => { refsItens.current[r.id] = el }}
-                  className={`card ap-item ${destacarId === r.id ? 'is-destacado' : ''}`}
+                  ref={(el) => { refsItens.current[String(r.id)] = el }}
+                  className={`card ap-item ${String(destacarId) === String(r.id) ? 'is-destacado' : ''}`}
                 >
                   <div className="ap-linha">
                     <div className="ap-info">
@@ -115,26 +142,26 @@ export default function Aprovacoes() {
                         <p className="ap-motivo">{titulo}</p>
                         <span className={`ap-tipo-tag ${ehFixa ? 'is-fixa' : 'is-avulsa'}`}>{ehFixa ? 'Aula fixa' : 'Avulsa'}</span>
                       </div>
-                      <p className="ap-solicitante">{ehFixa ? `Professor responsável: ${r.professorResponsavel}` : `Solicitado por ${r.usuario}`}</p>
+                      <p className="ap-solicitante">{ehFixa ? `Professor responsável: ${r.professor_responsavel}` : `Solicitado por ${r.usuario_nome}`}</p>
                       <div className="ap-meta">
-                        <span><MapPin size={13} /> Sala {sala?.numero} · {bloco?.nome}</span>
+                        <span><MapPin size={13} /> Sala {r.sala_numero} · {r.bloco_nome}</span>
                         <span>
-                          {ehFixa ? dia?.label : `${formatarDataCurta(r.data)} (${dia?.label})`} · {horario?.inicio}–{horario?.fim}
+                          {ehFixa ? diaLabel[r.dia_semana] ?? r.dia_semana : `${formatarDataCurta(r.data)}`} · {r.horario_label}
                         </span>
                       </div>
                     </div>
-                    {r.solicitadoEm && (
+                    {r.solicitado_em && (
                       <span className={`ap-espera ${atrasada ? 'is-atrasada' : ''}`}>
                         {atrasada && <AlertTriangle size={13} />}
                         Aguardando há {formatarEspera(horasEspera)}
                       </span>
                     )}
                     <div className="ap-actions">
-                      <button className="btn btn-secondary btn-sm" onClick={() => abrirRecusa(r.id)}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => abrirRecusa(r.id)} disabled={processando}>
                         <X size={14} /> Recusar
                       </button>
-                      <button className="btn btn-primary btn-sm" onClick={() => aprovar(r, sala)}>
-                        <Check size={14} /> Aprovar
+                      <button className="btn btn-primary btn-sm" onClick={() => aprovar(r)} disabled={processando}>
+                        <Check size={14} /> {processando ? 'Aguarde…' : 'Aprovar'}
                       </button>
                     </div>
                   </div>
@@ -153,10 +180,10 @@ export default function Aprovacoes() {
               <button className="btn-ghost reserva-modal-close" onClick={() => setRecusandoId(null)}><X size={16} /></button>
             </div>
             <p className="reserva-modal-resumo">
-              {recusando.tipo === 'fixa' ? recusando.nomeMateria : recusando.motivo} · {recusando.usuario}
+              {recusando.tipo === 'fixa' ? recusando.nome_materia : recusando.motivo} · {recusando.usuario_nome}
             </p>
             <div className="field">
-              <label htmlFor="motivoRecusa">Motivo da recusa (enviado por e-mail ao solicitante)</label>
+              <label htmlFor="motivoRecusa">Motivo da recusa (enviado ao solicitante)</label>
               <textarea
                 id="motivoRecusa"
                 rows={3}
@@ -167,7 +194,7 @@ export default function Aprovacoes() {
             </div>
             <div className="reserva-modal-actions">
               <button className="btn btn-secondary" onClick={() => setRecusandoId(null)}>Cancelar</button>
-              <button className="btn mr-btn-cancelar" onClick={confirmarRecusa} disabled={!motivoRecusa.trim()}>Confirmar recusa</button>
+              <button className="btn mr-btn-cancelar" onClick={confirmarRecusa} disabled={!motivoRecusa.trim() || processandoId === recusando.id}>Confirmar recusa</button>
             </div>
           </div>
         </div>

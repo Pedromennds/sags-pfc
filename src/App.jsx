@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
 import RequirePermissao from './components/layout/RequirePermissao'
 import Login from './pages/Login'
+import TrocarSenha from './pages/TrocarSenha'
 import Dashboard from './pages/Dashboard'
 import Salas from './pages/Salas'
 import SalaDetalhe from './pages/SalaDetalhe'
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/trocar-senha" element={<TrocarSenha />} />
       <Route element={<AppShell />}>
         <Route path="/" element={<Navigate to="/painel" replace />} />
 

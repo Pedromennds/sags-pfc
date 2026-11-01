@@ -1,70 +1,130 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, X, Wrench } from 'lucide-react'
 import AdminLayout from '../components/admin/AdminLayout'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../context/ToastContext'
-import { salas as dadosIniciais, blocos } from '../data/mockData'
+import { ApiError, blocosApi, salasApi } from '../lib/api'
 import './admin-salas.css'
 
-const vazio = { numero: '', blocoId: blocos[0].id, capacidade: 40, projetor: false, arCondicionado: false, status: 'disponivel' }
+const vazio = { numero: '', bloco: '', andar: 1, capacidade: 40, projetor: false, arCondicionado: false, status: 'disponivel' }
 
 export default function AdminSalas() {
-  const [salas, setSalas] = useState(dadosIniciais.slice(0, 24))
+  const [salas, setSalas] = useState([])
+  const [blocos, setBlocos] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erroLista, setErroLista] = useState('')
+
   const [modalAberto, setModalAberto] = useState(false)
   const [editando, setEditando] = useState(null)
   const [form, setForm] = useState(vazio)
+  const [erroForm, setErroForm] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const mostrarToast = useToast()
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      setErroLista('')
+      try {
+        const [listaSalas, listaBlocos] = await Promise.all([salasApi.listar(), blocosApi.listar()])
+        if (cancelado) return
+        setSalas(listaSalas)
+        setBlocos(listaBlocos)
+        if (listaBlocos.length > 0) {
+          setForm((f) => (f.bloco ? f : { ...f, bloco: listaBlocos[0].id }))
+        }
+      } catch (e) {
+        if (!cancelado) setErroLista(e instanceof ApiError ? e.message : 'Não foi possível carregar as salas.')
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => { cancelado = true }
+  }, [])
 
   function abrirNovo() {
     setEditando(null)
-    setForm(vazio)
+    setForm({ ...vazio, bloco: blocos[0]?.id ?? '' })
+    setErroForm('')
     setModalAberto(true)
   }
 
   function abrirEdicao(sala) {
     setEditando(sala.id)
-    setForm({ numero: sala.numero, blocoId: sala.blocoId, capacidade: sala.capacidade, projetor: sala.projetor, arCondicionado: sala.arCondicionado, status: sala.status })
+    setForm({
+      numero: sala.numero,
+      bloco: sala.bloco,
+      andar: sala.andar,
+      capacidade: sala.capacidade,
+      projetor: sala.projetor,
+      arCondicionado: sala.ar_condicionado,
+      status: sala.status,
+    })
+    setErroForm('')
     setModalAberto(true)
   }
 
-  function salvar(e) {
+  async function salvar(e) {
     e.preventDefault()
-    if (editando) {
-      setSalas((prev) => prev.map((s) => s.id === editando
-        ? { ...s, numero: form.numero, blocoId: form.blocoId, capacidade: Number(form.capacidade), projetor: form.projetor, arCondicionado: form.arCondicionado, status: form.status }
-        : s))
-    } else {
-      setSalas((prev) => [{
-        id: `nova-${Date.now()}`,
-        numero: form.numero,
-        blocoId: form.blocoId,
-        andar: Number(form.numero[0] || 1),
-        capacidade: Number(form.capacidade),
-        projetor: form.projetor,
-        arCondicionado: form.arCondicionado,
-        status: form.status,
-      }, ...prev])
+    setErroForm('')
+    setSalvando(true)
+    const dados = {
+      numero: form.numero,
+      bloco: Number(form.bloco),
+      andar: Number(form.andar),
+      capacidade: Number(form.capacidade),
+      projetor: form.projetor,
+      arCondicionado: form.arCondicionado,
+      status: form.status,
     }
-    setModalAberto(false)
+    try {
+      if (editando) {
+        const atualizada = await salasApi.atualizar(editando, dados)
+        setSalas((prev) => prev.map((s) => (s.id === editando ? atualizada : s)))
+      } else {
+        const criada = await salasApi.criar(dados)
+        setSalas((prev) => [criada, ...prev])
+      }
+      setModalAberto(false)
+    } catch (e2) {
+      setErroForm(e2 instanceof ApiError ? e2.message : 'Não foi possível salvar a sala.')
+    } finally {
+      setSalvando(false)
+    }
   }
 
   // Exclusão passa por confirmação: a sala só sai da lista depois que o admin confirma
   const [salaParaExcluir, setSalaParaExcluir] = useState(null)
-  const mostrarToast = useToast()
+  const [excluindo, setExcluindo] = useState(false)
 
-  function confirmarExclusao() {
-    setSalas((prev) => prev.filter((s) => s.id !== salaParaExcluir.id))
-    mostrarToast(`Sala ${salaParaExcluir.numero} excluída.`, 'info')
-    setSalaParaExcluir(null)
+  async function confirmarExclusao() {
+    setExcluindo(true)
+    try {
+      await salasApi.excluir(salaParaExcluir.id)
+      setSalas((prev) => prev.filter((s) => s.id !== salaParaExcluir.id))
+      mostrarToast(`Sala ${salaParaExcluir.numero} excluída.`, 'info')
+      setSalaParaExcluir(null)
+    } catch (e) {
+      mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível excluir a sala.', 'aviso')
+    } finally {
+      setExcluindo(false)
+    }
   }
 
   return (
     <AdminLayout secaoAtivaId="salas">
       <div className="as-toolbar">
-          <button className="btn btn-primary" onClick={abrirNovo}>
+          <button className="btn btn-primary" onClick={abrirNovo} disabled={blocos.length === 0}>
             <Plus size={16} /> Nova sala
           </button>
         </div>
 
+      {erroLista && <p className="login-erro" role="alert">{erroLista}</p>}
+      {carregando ? (
+        <p className="sala-sem-recurso">Carregando salas…</p>
+      ) : (
         <div className="card as-table-card">
           <p className="scroll-hint">Arraste para o lado para ver todas as colunas →</p>
           <table className="as-table">
@@ -80,15 +140,14 @@ export default function AdminSalas() {
             </thead>
             <tbody>
               {salas.map((sala) => {
-                const bloco = blocos.find((b) => b.id === sala.blocoId)
                 const emManutencao = sala.status === 'manutencao'
                 return (
                   <tr key={sala.id}>
                     <td className="as-numero">{sala.numero}</td>
-                    <td>{bloco?.nome}</td>
+                    <td>{sala.bloco_nome}</td>
                     <td>{sala.capacidade} pessoas</td>
                     <td className="as-recursos-col">
-                      {[sala.projetor && 'Projetor', sala.arCondicionado && 'Ar-condicionado'].filter(Boolean).join(', ') || <span className="sala-sem-recurso">—</span>}
+                      {[sala.projetor && 'Projetor', sala.ar_condicionado && 'Ar-condicionado'].filter(Boolean).join(', ') || <span className="sala-sem-recurso">—</span>}
                     </td>
                     <td>
                       <span className={`badge badge-${emManutencao ? 'manutencao' : 'disponivel'}`}>
@@ -106,6 +165,7 @@ export default function AdminSalas() {
             </tbody>
           </table>
         </div>
+      )}
 
       {modalAberto && (
         <div className="reserva-modal-backdrop" onClick={() => setModalAberto(false)}>
@@ -121,9 +181,13 @@ export default function AdminSalas() {
               </div>
               <div className="field">
                 <label htmlFor="bloco">Bloco didático</label>
-                <select id="bloco" value={form.blocoId} onChange={(e) => setForm({ ...form, blocoId: e.target.value })}>
+                <select id="bloco" value={form.bloco} onChange={(e) => setForm({ ...form, bloco: e.target.value })}>
                   {blocos.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
                 </select>
+              </div>
+              <div className="field">
+                <label htmlFor="andar">Andar</label>
+                <input id="andar" type="number" min="1" required value={form.andar} onChange={(e) => setForm({ ...form, andar: e.target.value })} />
               </div>
               <div className="field">
                 <label htmlFor="capacidade">Capacidade máxima</label>
@@ -152,9 +216,12 @@ export default function AdminSalas() {
                   <p className="as-aviso-manutencao"><Wrench size={12} /> A sala ficará bloqueada para reservas enquanto estiver em manutenção.</p>
                 )}
               </div>
+              {erroForm && <p className="login-erro" role="alert">{erroForm}</p>}
               <div className="reserva-modal-actions">
                 <button type="button" className="btn btn-secondary" onClick={() => setModalAberto(false)}>Cancelar</button>
-                <button type="submit" className="btn btn-primary">Salvar sala</button>
+                <button type="submit" className="btn btn-primary" disabled={salvando}>
+                  {salvando ? 'Salvando…' : 'Salvar sala'}
+                </button>
               </div>
             </form>
           </div>
@@ -163,8 +230,8 @@ export default function AdminSalas() {
       {salaParaExcluir && (
         <ConfirmDialog
           titulo="Excluir sala"
-          mensagem={`Tem certeza que deseja excluir a sala ${salaParaExcluir.numero}? Essa ação não pode ser desfeita.`}
-          textoConfirmar="Excluir sala"
+          mensagem={`Tem certeza que deseja excluir a sala ${salaParaExcluir.numero}? Essa ação também remove o histórico de reservas dessa sala e não pode ser desfeita.`}
+          textoConfirmar={excluindo ? 'Excluindo…' : 'Excluir sala'}
           onConfirmar={confirmarExclusao}
           onCancelar={() => setSalaParaExcluir(null)}
         />

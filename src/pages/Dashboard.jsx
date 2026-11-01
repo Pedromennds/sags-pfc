@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarCheck, Clock3, XCircle, DoorOpen, Wrench, ArrowRight, MapPin } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
-import { salas, blocos, reservas, minhasReservas } from '../data/mockData'
+import { blocosApi, reservasApi, salasApi } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { dataDeHojePorExtenso } from '../lib/tempoUtil'
 import './dashboard.css'
@@ -12,38 +13,72 @@ export default function Dashboard() {
   const { usuarioAtual, possuiPermissao } = useAuth()
   const ehAdministrador = PERMISSOES_ADMIN.some(possuiPermissao)
 
+  const [salas, setSalas] = useState([])
+  const [blocos, setBlocos] = useState([])
+  const [reservas, setReservas] = useState([])
+  const [carregando, setCarregando] = useState(true)
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      try {
+        const [listaSalas, listaBlocos, listaReservas] = await Promise.all([
+          salasApi.listar(),
+          blocosApi.listar(),
+          ehAdministrador ? reservasApi.listar() : reservasApi.listar({ minhas: true }),
+        ])
+        if (cancelado) return
+        setSalas(listaSalas)
+        setBlocos(listaBlocos)
+        setReservas(listaReservas)
+      } catch {
+        // painel inicial: uma falha aqui não deve travar a navegação do resto do app
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => { cancelado = true }
+  }, [ehAdministrador])
+
   const primeiroNome = usuarioAtual.nome.split(' ')[0]
 
   return (
     <>
       <Topbar title={`Bem-vindo, ${primeiroNome}`} subtitle={dataDeHojePorExtenso()} />
       <div className="page-body dashboard">
-        {ehAdministrador ? <CardsAdministrador /> : <CardsUsuarioComum />}
+        {ehAdministrador
+          ? <CardsAdministrador salas={salas} reservas={reservas} />
+          : <CardsUsuarioComum reservas={reservas} />}
 
         <section className="dash-grid">
-          {ehAdministrador ? <PainelSolicitacoesPendentes /> : <PainelMinhasReservas />}
-          <PainelBlocosDidaticos />
+          {ehAdministrador
+            ? <PainelSolicitacoesPendentes reservas={reservas} />
+            : <PainelMinhasReservas reservas={reservas} />}
+          <PainelBlocosDidaticos blocos={blocos} salas={salas} />
         </section>
+        {carregando && <p className="sala-sem-recurso">Carregando…</p>}
       </div>
     </>
   )
 }
 
-function CardsUsuarioComum() {
+function CardsUsuarioComum({ reservas }) {
   const confirmadas = reservas.filter((r) => r.status === 'confirmada').length
   const pendentes = reservas.filter((r) => r.status === 'pendente').length
-  const recusadas = reservas.filter((r) => r.status === 'cancelada').length
+  const canceladas = reservas.filter((r) => r.status === 'cancelada').length
 
   return (
     <section className="dash-stats">
-      <StatCard icon={CalendarCheck} numero={confirmadas || 3} label="Reservas confirmadas" cor="laranja" />
-      <StatCard icon={Clock3} numero={pendentes || 2} label="Aguardando aprovação" cor="neutro" />
-      <StatCard icon={XCircle} numero={recusadas || 1} label="Recusadas" cor="vermelho" />
+      <StatCard icon={CalendarCheck} numero={confirmadas} label="Reservas confirmadas" cor="laranja" />
+      <StatCard icon={Clock3} numero={pendentes} label="Aguardando aprovação" cor="neutro" />
+      <StatCard icon={XCircle} numero={canceladas} label="Canceladas" cor="vermelho" />
     </section>
   )
 }
 
-function CardsAdministrador() {
+function CardsAdministrador({ salas, reservas }) {
   const disponiveis = salas.filter((s) => s.status === 'disponivel').length
   const manutencao = salas.filter((s) => s.status === 'manutencao').length
   const reservadas = reservas.filter((r) => r.status === 'confirmada').length
@@ -52,7 +87,7 @@ function CardsAdministrador() {
     <section className="dash-stats">
       <StatCard icon={DoorOpen} numero={disponiveis} label="Salas disponíveis" cor="laranja" />
       <StatCard icon={Wrench} numero={manutencao} label="Em manutenção" cor="neutro" />
-      <StatCard icon={XCircle} numero={reservadas || 3} label="Reservadas" cor="vermelho" />
+      <StatCard icon={XCircle} numero={reservadas} label="Reservadas" cor="vermelho" />
     </section>
   )
 }
@@ -69,8 +104,8 @@ function StatCard({ icon: Icon, numero, label, cor }) {
   )
 }
 
-function PainelMinhasReservas() {
-  const proximas = minhasReservas.filter((r) => r.status !== 'cancelada' && r.status !== 'concluida')
+function PainelMinhasReservas({ reservas }) {
+  const proximas = reservas.filter((r) => r.status !== 'cancelada' && r.status !== 'concluida')
 
   return (
     <div className="card dash-panel">
@@ -82,8 +117,8 @@ function PainelMinhasReservas() {
         {proximas.slice(0, 2).map((r) => (
           <li key={r.id}>
             <div>
-              <p>{r.tipo === 'fixa' ? r.nomeMateria : r.motivo}</p>
-              <span><MapPin size={12} /> {r.sala}</span>
+              <p>{r.tipo === 'fixa' ? r.nome_materia : r.motivo}</p>
+              <span><MapPin size={12} /> {r.sala_numero} · {r.bloco_nome}</span>
             </div>
             <span className={`badge badge-${r.status}`}>
               <span className="badge-dot" />
@@ -91,12 +126,13 @@ function PainelMinhasReservas() {
             </span>
           </li>
         ))}
+        {proximas.length === 0 && <li><div><p>Nenhuma reserva ativa no momento.</p></div></li>}
       </ul>
     </div>
   )
 }
 
-function PainelSolicitacoesPendentes() {
+function PainelSolicitacoesPendentes({ reservas }) {
   const pendentes = reservas.filter((r) => r.status === 'pendente')
 
   return (
@@ -106,23 +142,21 @@ function PainelSolicitacoesPendentes() {
         <Link to="/solicitacoes" className="dash-see-all">Ver todas <ArrowRight size={14} /></Link>
       </div>
       <ul className="dash-lista">
-        {pendentes.slice(0, 2).map((r) => {
-          const sala = salas.find((s) => s.id === r.salaId)
-          return (
-            <li key={r.id}>
-              <div>
-                <p>{r.tipo === 'fixa' ? r.nomeMateria : r.motivo}</p>
-                <span><MapPin size={12} /> Sala {sala?.numero} · {r.usuario}</span>
-              </div>
-            </li>
-          )
-        })}
+        {pendentes.slice(0, 2).map((r) => (
+          <li key={r.id}>
+            <div>
+              <p>{r.tipo === 'fixa' ? r.nome_materia : r.motivo}</p>
+              <span><MapPin size={12} /> Sala {r.sala_numero} · {r.usuario_nome}</span>
+            </div>
+          </li>
+        ))}
+        {pendentes.length === 0 && <li><div><p>Nenhuma solicitação pendente.</p></div></li>}
       </ul>
     </div>
   )
 }
 
-function PainelBlocosDidaticos() {
+function PainelBlocosDidaticos({ blocos, salas }) {
   return (
     <div className="card dash-panel">
       <div className="dash-panel-head">
@@ -130,12 +164,12 @@ function PainelBlocosDidaticos() {
       </div>
       <ul className="dash-lista dash-lista-blocos">
         {blocos.map((b) => {
-          const totalSalas = salas.filter((s) => s.blocoId === b.id).length
+          const totalSalas = salas.filter((s) => s.bloco === b.id).length
           return (
             <li key={b.id}>
               <div>
                 <strong>{b.nome}</strong>
-                <span>{totalSalas} salas · 3 andares</span>
+                <span>{totalSalas} salas · {b.andares} andares</span>
               </div>
               <Link to={`/salas?bloco=${b.id}`} className="btn btn-secondary btn-sm">Ver salas</Link>
             </li>

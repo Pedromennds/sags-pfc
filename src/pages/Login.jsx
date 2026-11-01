@@ -1,21 +1,30 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { ApiError } from '../lib/api'
 import logoUfcat from '../assets/ufcat-logo.png'
 import './login.css'
 
 export default function Login() {
   const navigate = useNavigate()
-  const { entrarComo, personasDisponiveis } = useAuth()
+  const { entrar } = useAuth()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
-  // Protótipo: sem backend, o perfil de teste define com qual usuário a sessão é aberta
-  const [personaId, setPersonaId] = useState(personasDisponiveis[0].id)
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  function entrar(evento) {
+  async function aoEnviar(evento) {
     evento.preventDefault()
-    entrarComo(personaId)
-    navigate('/painel', { replace: true })
+    setErro('')
+    setEnviando(true)
+    try {
+      await entrar(email, senha)
+      navigate('/painel', { replace: true })
+    } catch (e) {
+      setErro(e instanceof ApiError ? e.message : 'Não foi possível entrar. Tente novamente.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -29,29 +38,43 @@ export default function Login() {
 
           <h1>Entre na sua conta</h1>
 
-          <form onSubmit={entrar} className="login-form">
+          <form onSubmit={aoEnviar} className="login-form">
             <div className="field">
               <label htmlFor="email">E-mail institucional</label>
-              <input id="email" type="email" placeholder="seunome@ufcat.edu.br" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input
+                id="email"
+                type="email"
+                placeholder="seunome@ufcat.edu.br"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="username"
+              />
             </div>
             <div className="field">
               <label htmlFor="senha">Senha</label>
-              <input id="senha" type="password" placeholder="••••••••••" required value={senha} onChange={(e) => setSenha(e.target.value)} />
+              <input
+                id="senha"
+                type="password"
+                placeholder="••••••••••"
+                required
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="current-password"
+              />
             </div>
-            <button type="submit" className="btn btn-primary login-entrar">Entrar</button>
+            {erro && (
+              <p className="login-erro" role="alert">
+                {erro}
+              </p>
+            )}
+            <button type="submit" className="btn btn-primary login-entrar" disabled={enviando}>
+              {enviando ? 'Entrando…' : 'Entrar'}
+            </button>
           </form>
 
           <a href="#" className="login-recuperar">Esqueci minha senha</a>
           <p className="login-aviso">Seu acesso é criado por um representante da PROGRAD. Não há cadastro aberto neste sistema.</p>
-
-          <div className="login-persona">
-            <label htmlFor="persona">Perfil de teste (protótipo)</label>
-            <select id="persona" value={personaId} onChange={(e) => setPersonaId(e.target.value)}>
-              {personasDisponiveis.map((p) => (
-                <option key={p.id} value={p.id}>{p.nome} · {p.papel}</option>
-              ))}
-            </select>
-          </div>
         </div>
       </section>
 

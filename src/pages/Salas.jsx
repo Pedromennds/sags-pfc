@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Users, Projector, Snowflake, Wrench } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
-import { salas, blocos } from '../data/mockData'
+import { ApiError, blocosApi, salasApi } from '../lib/api'
 import './salas.css'
 
 const SALAS_POR_PAGINA = 15
@@ -14,7 +14,32 @@ export default function Salas() {
   const [apenasDisponiveis, setApenasDisponiveis] = useState(false)
   const [visiveisPorBloco, setVisiveisPorBloco] = useState({})
 
+  const [salas, setSalas] = useState([])
+  const [blocos, setBlocos] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState('')
+
   const blocoFiltro = searchParams.get('bloco') ?? 'todos'
+
+  useEffect(() => {
+    let cancelado = false
+    async function carregar() {
+      setCarregando(true)
+      setErro('')
+      try {
+        const [listaSalas, listaBlocos] = await Promise.all([salasApi.listar(), blocosApi.listar()])
+        if (cancelado) return
+        setSalas(listaSalas)
+        setBlocos(listaBlocos)
+      } catch (e) {
+        if (!cancelado) setErro(e instanceof ApiError ? e.message : 'Não foi possível carregar as salas.')
+      } finally {
+        if (!cancelado) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => { cancelado = true }
+  }, [])
 
   // Qualquer mudança de filtro reinicia a paginação de "mostrar mais" por bloco
   function mudarBusca(valor) {
@@ -37,25 +62,26 @@ export default function Salas() {
   const salasFiltradas = useMemo(() => {
     return salas.filter((sala) => {
       const matchBusca = sala.numero.includes(busca.trim())
-      const matchBloco = blocoFiltro === 'todos' || sala.blocoId === blocoFiltro
+      const matchBloco = blocoFiltro === 'todos' || String(sala.bloco) === String(blocoFiltro)
       const matchCapacidade = capacidadeMin === 'todas' || sala.capacidade >= Number(capacidadeMin)
       const matchDisponibilidade = !apenasDisponiveis || sala.status === 'disponivel'
       return matchBusca && matchBloco && matchCapacidade && matchDisponibilidade
     })
-  }, [busca, blocoFiltro, capacidadeMin, apenasDisponiveis])
+  }, [salas, busca, blocoFiltro, capacidadeMin, apenasDisponiveis])
 
   function mostrarMais(blocoId) {
     setVisiveisPorBloco((prev) => ({ ...prev, [blocoId]: (prev[blocoId] ?? SALAS_POR_PAGINA) + SALAS_POR_PAGINA }))
   }
 
   const gruposPorBloco = blocos
-    .map((bloco) => ({ bloco, salas: salasFiltradas.filter((s) => s.blocoId === bloco.id) }))
+    .map((bloco) => ({ bloco, salas: salasFiltradas.filter((s) => s.bloco === bloco.id) }))
     .filter((grupo) => grupo.salas.length > 0)
 
   return (
     <>
-      <Topbar title="Salas" subtitle={`${salasFiltradas.length} salas encontradas`} />
+      <Topbar title="Salas" subtitle={carregando ? 'Carregando…' : `${salasFiltradas.length} salas encontradas`} />
       <div className="page-body">
+        {erro && <p className="login-erro" role="alert">{erro}</p>}
         <div className="salas-filtros card">
           <div className="salas-busca">
             <Search size={16} />
@@ -83,7 +109,7 @@ export default function Salas() {
           </label>
         </div>
 
-        {gruposPorBloco.length === 0 && (
+        {!carregando && gruposPorBloco.length === 0 && (
           <div className="card empty-state">
             <p>Nenhuma sala encontrada com esses filtros.</p>
           </div>
@@ -113,8 +139,8 @@ export default function Salas() {
                       <div className="sala-card-footer">
                         <div className="sala-recursos">
                           {sala.projetor && <span className="sala-recurso-tag" title="Projetor"><Projector size={13} /></span>}
-                          {sala.arCondicionado && <span className="sala-recurso-tag" title="Ar-condicionado"><Snowflake size={13} /></span>}
-                          {!sala.projetor && !sala.arCondicionado && <span className="sala-sem-recurso">Sem recursos</span>}
+                          {sala.ar_condicionado && <span className="sala-recurso-tag" title="Ar-condicionado"><Snowflake size={13} /></span>}
+                          {!sala.projetor && !sala.ar_condicionado && <span className="sala-sem-recurso">Sem recursos</span>}
                         </div>
                         {emManutencao && (
                           <span className="badge badge-manutencao"><Wrench size={11} /> Manutenção</span>
