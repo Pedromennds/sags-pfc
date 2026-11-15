@@ -35,6 +35,7 @@
   font-size: var(--fs-xs);
   color: var(--color-blue);
 }
+.gu-permissao-tag:not(:last-child)::after { content: "·"; margin-left: 6px; color: var(--color-ink-faint); }
 
 .gu-modal { max-width: 460px; }
 

@@ -21,7 +21,7 @@
 
 .perfil-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 432px; /* "Dados pessoais" estica; "Alterar senha" mantém a largura */
+  grid-template-columns: minmax(0, 1fr) 388px; /* "Dados pessoais" estica; "Alterar senha" mantém a largura */
   gap: var(--sp-4);
   align-items: start;
 }
