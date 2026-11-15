@@ -225,17 +225,3 @@ export const auditoriaApi = {
     return request('/auditoria/')
   },
 }
-
-export default {
-  request,
-  auth,
-  usuariosApi,
-  permissoesApi,
-  blocosApi,
-  salasApi,
-  horariosApi,
-  excecoesCalendarioApi,
-  reservasApi,
-  auditoriaApi,
-  getToken,
-}

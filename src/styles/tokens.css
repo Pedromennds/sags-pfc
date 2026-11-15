@@ -12,7 +12,6 @@
   --color-primary-dark: #DA5904;
   --color-primary-darker: #9A4710;
   --color-primary-soft: #FCECE6;
-  --color-primary-soft-hover: #F8DECE;
 
   --color-avatar-bg: #3F1212;
 
@@ -33,7 +32,6 @@
   --font-display: 'Poppins', sans-serif;
   --font-body: 'Poppins', sans-serif;
 
-  --fs-2xl: 2.125rem;
   --fs-xl: 1.5rem;
   --fs-lg: 1.15rem;
   --fs-md: 0.95rem;
@@ -44,7 +42,6 @@
   --lh-normal: 1.5;
 
   /* Espaçamento */
-  --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;

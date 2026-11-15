@@ -75,11 +75,9 @@ export default function GestaoUsuarios() {
   // — "excluir" aqui na verdade desativa o acesso, as reservas/histórico do usuário permanecem.
   const { usuarioAtual, possuiPermissao } = useAuth()
   const [usuarioParaExcluir, setUsuarioParaExcluir] = useState(null)
-  const [excluindo, setExcluindo] = useState(false)
   const podeExcluir = possuiPermissao('gerenciar_usuarios')
 
   async function confirmarExclusao(motivo) {
-    setExcluindo(true)
     try {
       await usuariosApi.desativar(usuarioParaExcluir.id, motivo)
       setUsuarios((prev) => prev.filter((u) => u.id !== usuarioParaExcluir.id))
@@ -87,8 +85,6 @@ export default function GestaoUsuarios() {
       setUsuarioParaExcluir(null)
     } catch (e) {
       mostrarToast(e instanceof ApiError ? e.message : 'Não foi possível excluir o usuário.', 'aviso')
-    } finally {
-      setExcluindo(false)
     }
   }
 
