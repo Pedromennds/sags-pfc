@@ -114,12 +114,14 @@ export default function AdminSalas() {
   }
 
   return (
-    <AdminLayout secaoAtivaId="salas">
-      <div className="as-toolbar">
-          <button className="btn btn-primary" onClick={abrirNovo} disabled={blocos.length === 0}>
-            <Plus size={16} /> Nova sala
-          </button>
-        </div>
+    <AdminLayout
+      secaoAtivaId="salas"
+      acao={(
+        <button className="btn btn-primary" onClick={abrirNovo} disabled={blocos.length === 0}>
+          <Plus size={16} /> Nova sala
+        </button>
+      )}
+    >
 
       {erroLista && <p className="login-erro" role="alert">{erroLista}</p>}
       {carregando ? (

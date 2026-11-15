@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { hhmm } from './tempoUtil'
 import { CORES_PDF, FONTE_PDF, registrarFontes, desenharCabecalho, desenharRodape, dataDeHojeFormatada } from './pdfTema'
 
 const ROTULO_TURNO = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' }
@@ -17,7 +18,7 @@ function montarLinhas({ horarios, diasSemana, ocupacoesSala }) {
     linhas.push([{ content: ROTULO_TURNO[turno], colSpan: diasSemana.length + 1, styles: { tipoLinha: 'turno' } }])
 
     for (const horario of horariosDoTurno) {
-      const celulas = [{ content: `${horario.inicio} – ${horario.fim}`, styles: { tipoLinha: 'horario' } }]
+      const celulas = [{ content: `${hhmm(horario.inicio)} – ${hhmm(horario.fim)}`, styles: { tipoLinha: 'horario' } }]
       for (const dia of diasSemana) {
         const aula = ocupacoesSala.find((r) => r.diaId === dia.id && r.horarioId === horario.id && r.tipo === 'fixa')
         celulas.push(aula

@@ -7,6 +7,12 @@ import { horasUteisDesde, formatarEspera } from '../lib/tempoUtil'
 import { useToast } from '../context/ToastContext'
 import './aprovacoes.css'
 
+const filtros = [
+  { id: 'pendente', label: 'Pendentes', subtitulo: 'aguardando decisão', vazio: 'pendente', consulta: { status: 'pendente' } },
+  { id: 'aprovada', label: 'Aprovadas', subtitulo: 'aprovadas', vazio: 'aprovada', consulta: { status: 'confirmada,concluida', tipo: 'avulsa' } },
+  { id: 'recusada', label: 'Recusadas', subtitulo: 'recusadas', vazio: 'recusada', consulta: { status: 'recusada' } },
+]
+
 const diaLabel = { seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' }
 
 function formatarDataCurta(iso) {
@@ -23,6 +29,8 @@ export default function Aprovacoes() {
   const mostrarToast = useToast()
 
   const [busca, setBusca] = useState('')
+  const [filtroId, setFiltroId] = useState('pendente')
+  const filtro = filtros.find((f) => f.id === filtroId)
   const [recusandoId, setRecusandoId] = useState(null)
   const [motivoRecusa, setMotivoRecusa] = useState('')
   const [processandoId, setProcessandoId] = useState(null)
@@ -33,7 +41,7 @@ export default function Aprovacoes() {
       setCarregando(true)
       setErro('')
       try {
-        const lista = await reservasApi.listar({ status: 'pendente' })
+        const lista = await reservasApi.listar(filtro.consulta)
         if (!cancelado) setReservas(lista)
       } catch (e) {
         if (!cancelado) setErro(e instanceof ApiError ? e.message : 'Não foi possível carregar as solicitações.')
@@ -43,10 +51,9 @@ export default function Aprovacoes() {
     }
     carregar()
     return () => { cancelado = true }
-  }, [])
+  }, [filtro])
 
   const pendentes = [...reservas]
-    .filter((r) => r.status === 'pendente')
     .filter((r) => {
       const termo = busca.trim().toLowerCase()
       if (!termo) return true
@@ -57,7 +64,11 @@ export default function Aprovacoes() {
         titulo?.toLowerCase().includes(termo)
       )
     })
-    .sort((a, b) => horasUteisDesde(b.solicitado_em ?? 0) - horasUteisDesde(a.solicitado_em ?? 0))
+    .sort((a, b) => (
+      filtroId === 'pendente'
+        ? horasUteisDesde(b.solicitado_em ?? 0) - horasUteisDesde(a.solicitado_em ?? 0)
+        : new Date(b.atualizado_em) - new Date(a.atualizado_em)
+    ))
 
   useEffect(() => {
     if (destacarId && refsItens.current[String(destacarId)]) {
@@ -104,9 +115,16 @@ export default function Aprovacoes() {
 
   return (
     <>
-      <Topbar title="Solicitações de aprovação" subtitle={carregando ? 'Carregando…' : `${pendentes.length} solicitações aguardando decisão`} />
+      <Topbar title="Solicitações de aprovação" subtitle={carregando ? 'Carregando…' : `${pendentes.length} solicitações ${filtro.subtitulo}`} />
       <div className="page-body">
         {erro && <p className="login-erro" role="alert">{erro}</p>}
+        <div className="ap-filtros">
+          {filtros.map((f) => (
+            <button key={f.id} className={`ap-filtro-chip ${filtroId === f.id ? 'is-active' : ''}`} onClick={() => setFiltroId(f.id)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
         <div className="salas-busca ap-busca card">
           <Search size={16} />
           <input
@@ -119,7 +137,7 @@ export default function Aprovacoes() {
 
         {!carregando && pendentes.length === 0 ? (
           <div className="card empty-state">
-            <p>Nenhuma solicitação pendente encontrada.</p>
+            <p>Nenhuma solicitação {filtro.vazio} encontrada.</p>
           </div>
         ) : (
           <div className="ap-lista">
@@ -149,21 +167,32 @@ export default function Aprovacoes() {
                           {ehFixa ? diaLabel[r.dia_semana] ?? r.dia_semana : `${formatarDataCurta(r.data)}`} · {r.horario_label}
                         </span>
                       </div>
+                      {r.conflito && (
+                        <p className="ap-conflito"><AlertTriangle size={13} /> {r.conflito}</p>
+                      )}
                     </div>
-                    {r.solicitado_em && (
-                      <span className={`ap-espera ${atrasada ? 'is-atrasada' : ''}`}>
-                        {atrasada && <AlertTriangle size={13} />}
-                        Aguardando há {formatarEspera(horasEspera)}
+                    {filtroId === 'pendente' ? (
+                      <>
+                        {r.solicitado_em && (
+                          <span className={`ap-espera ${atrasada ? 'is-atrasada' : ''}`}>
+                            {atrasada && <AlertTriangle size={13} />}
+                            Aguardando há {formatarEspera(horasEspera)}
+                          </span>
+                        )}
+                        <div className="ap-actions">
+                          <button className="btn btn-secondary btn-sm" onClick={() => abrirRecusa(r.id)} disabled={processando}>
+                            <X size={14} /> Recusar
+                          </button>
+                          <button className="btn btn-primary btn-sm" onClick={() => aprovar(r)} disabled={processando || Boolean(r.conflito)} title={r.conflito ? 'Há conflito neste horário' : undefined}>
+                            <Check size={14} /> {processando ? 'Aguarde…' : 'Aprovar'}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <span className={`ap-decisao ${filtroId === 'recusada' ? 'is-recusada' : 'is-aprovada'}`}>
+                        {filtroId === 'recusada' ? 'Recusada' : 'Aprovada'} em {new Date(r.atualizado_em).toLocaleDateString('pt-BR')}
                       </span>
                     )}
-                    <div className="ap-actions">
-                      <button className="btn btn-secondary btn-sm" onClick={() => abrirRecusa(r.id)} disabled={processando}>
-                        <X size={14} /> Recusar
-                      </button>
-                      <button className="btn btn-primary btn-sm" onClick={() => aprovar(r)} disabled={processando}>
-                        <Check size={14} /> {processando ? 'Aguarde…' : 'Aprovar'}
-                      </button>
-                    </div>
                   </div>
                 </div>
               )

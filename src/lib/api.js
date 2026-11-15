@@ -198,11 +198,12 @@ export const excecoesCalendarioApi = {
 }
 
 export const reservasApi = {
-  async listar({ minhas, status, sala } = {}) {
+  async listar({ minhas, status, sala, tipo } = {}) {
     const params = new URLSearchParams()
     if (minhas) params.set('minhas', '1')
     if (status) params.set('status', status)
     if (sala) params.set('sala', sala)
+    if (tipo) params.set('tipo', tipo)
     const query = params.toString()
     return request(`/reservas/${query ? `?${query}` : ''}`)
   },

@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState, Fragment } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ChevronLeft, Users, X, Projector, Snowflake, Wrench, FileDown, AlertTriangle } from 'lucide-react'
+import { ChevronLeft, Users, X, Projector, Snowflake, Wrench, FileDown } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
 import { ApiError, horariosApi, reservasApi, salasApi } from '../lib/api'
-import { proximaDataParaDia, horasAteDataHora } from '../lib/tempoUtil'
+import { proximaDataParaDia, horasAteDataHora, hhmm } from '../lib/tempoUtil'
 import { useToast } from '../context/ToastContext'
 import './sala-detalhe.css'
 
-const turnoLabel = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' }
 const ANTECEDENCIA_MINIMA_HORAS = 48
 
 const diasSemana = [
@@ -52,7 +51,7 @@ export default function SalaDetalhe() {
         setHorarios(listaHorarios)
         // A grade semanal é só para a grade fixa (recorrente) — solicitações
         // avulsas são pontuais, de uma data específica, e não ocupam a grade.
-        setReservasFixas(listaReservas.filter((r) => r.tipo === 'fixa' && r.status !== 'cancelada'))
+        setReservasFixas(listaReservas.filter((r) => r.tipo === 'fixa' && !['cancelada', 'recusada'].includes(r.status)))
       } catch (e) {
         if (!cancelado) setErroCarga(e instanceof ApiError ? e.message : 'Não foi possível carregar a sala.')
       } finally {
@@ -69,7 +68,6 @@ export default function SalaDetalhe() {
     return mapa
   }, [reservasFixas])
 
-  const turnos = ['manha', 'tarde', 'noite']
   const emManutencao = sala?.status === 'manutencao'
 
   const horarioSelecionado = selecionado ? horarios.find((h) => h.id === selecionado.horarioId) : null
@@ -134,7 +132,7 @@ export default function SalaDetalhe() {
   function clicarSlot(d, h, ocupacao) {
     if (emManutencao) return
     if (ocupacao) {
-      mostrarToast(`Horário já ocupado: ${ocupacao.nome_materia} — Prof. ${ocupacao.professor_responsavel} (${d.label}, ${h.inicio}–${h.fim}).`, 'aviso')
+      mostrarToast(`Horário já ocupado: ${ocupacao.nome_materia} — Prof. ${ocupacao.professor_responsavel} (${d.label}, ${hhmm(h.inicio)}–${hhmm(h.fim)}).`, 'aviso')
       return
     }
     setSelecionado({ diaId: d.id, horarioId: h.id })
@@ -220,33 +218,26 @@ export default function SalaDetalhe() {
                   <div key={d.id} className="hg-cell hg-dia-header">{d.label}</div>
                 ))}
 
-                {turnos.map((turno) => (
-                  <Fragment key={`turno-${turno}`}>
-                    <div className="hg-turno-label" style={{ gridColumn: `1 / span ${diasSemana.length + 1}` }}>
-                      {turnoLabel[turno]}
+                {horarios.map((h) => (
+                  <Fragment key={h.id}>
+                    <div className="hg-cell hg-hora">
+                      <strong>{hhmm(h.inicio)}</strong>
+                      <span>{hhmm(h.fim)}</span>
                     </div>
-                    {horarios.filter(h => h.turno === turno).map((h) => (
-                      <Fragment key={h.id}>
-                        <div className="hg-cell hg-hora">
-                          <strong>{h.inicio}</strong>
-                          <span>{h.fim}</span>
-                        </div>
-                        {diasSemana.map((d) => {
-                          const chave = `${d.id}-${h.id}`
-                          const ocupacao = ocupacoes[chave]
-                          const isSelecionado = selecionado?.diaId === d.id && selecionado?.horarioId === h.id
-                          return (
-                            <button
-                              key={chave}
-                              className={`hg-slot ${ocupacao ? 'is-ocupado' : 'is-livre'} ${isSelecionado ? 'is-selecionado' : ''}`}
-                              disabled={emManutencao}
-                              onClick={() => clicarSlot(d, h, ocupacao)}
-                              title={ocupacao ? `${ocupacao.nome_materia} — ${ocupacao.usuario_nome}` : emManutencao ? 'Sala em manutenção' : `Reservar ${d.label}, ${h.inicio}–${h.fim}`}
-                            />
-                          )
-                        })}
-                      </Fragment>
-                    ))}
+                    {diasSemana.map((d) => {
+                      const chave = `${d.id}-${h.id}`
+                      const ocupacao = ocupacoes[chave]
+                      const isSelecionado = selecionado?.diaId === d.id && selecionado?.horarioId === h.id
+                      return (
+                        <button
+                          key={chave}
+                          className={`hg-slot ${ocupacao ? 'is-ocupado' : 'is-livre'} ${isSelecionado ? 'is-selecionado' : ''}`}
+                          disabled={emManutencao}
+                          onClick={() => clicarSlot(d, h, ocupacao)}
+                          title={ocupacao ? `${ocupacao.nome_materia} — ${ocupacao.usuario_nome}` : emManutencao ? 'Sala em manutenção' : `Reservar ${d.label}, ${hhmm(h.inicio)}–${hhmm(h.fim)}`}
+                        />
+                      )
+                    })}
                   </Fragment>
                 ))}
               </div>
@@ -263,7 +254,7 @@ export default function SalaDetalhe() {
               <button className="btn-ghost reserva-modal-close" onClick={fechar}><X size={16} /></button>
             </div>
             <p className="reserva-modal-resumo">
-              Sala {sala.numero} · {diasSemana.find(d => d.id === selecionado.diaId)?.label} · {horarioSelecionado?.inicio}–{horarioSelecionado?.fim}
+              Sala {sala.numero} · {diasSemana.find(d => d.id === selecionado.diaId)?.label} · {hhmm(horarioSelecionado?.inicio)}–{hhmm(horarioSelecionado?.fim)}
             </p>
 
             <div className="reserva-tipo-toggle">
@@ -295,11 +286,7 @@ export default function SalaDetalhe() {
                     onChange={(e) => setForm({ ...form, data: e.target.value })}
                   />
                 </div>
-                {antecedenciaInsuficiente ? (
-                  <p className="reserva-modal-aviso is-erro"><AlertTriangle size={13} /> Essa data não atende à antecedência mínima de 48h — escolha uma data mais distante ou peça apoio direto à PROGRAD.</p>
-                ) : (
-                  <p className="reserva-modal-aviso">Solicitações avulsas precisam ser feitas com no mínimo 48h de antecedência e passam por aprovação da PROGRAD.</p>
-                )}
+                <p className="reserva-modal-aviso">Solicitações avulsas precisam ser feitas com no mínimo 48h de antecedência e passam por aprovação da PROGRAD.</p>
                 <div className="field">
                   <label htmlFor="motivo">Motivo da solicitação</label>
                   <textarea

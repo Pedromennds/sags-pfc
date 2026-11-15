@@ -121,12 +121,14 @@ export default function GestaoUsuarios() {
   }
 
   return (
-    <AdminLayout secaoAtivaId="usuarios">
-      <div className="as-toolbar">
+    <AdminLayout
+      secaoAtivaId="usuarios"
+      acao={(
         <button className="btn btn-primary" onClick={abrirNovo}>
           <Plus size={16} /> Novo usuário
         </button>
-      </div>
+      )}
+    >
 
         {erroLista && <p className="login-erro" role="alert">{erroLista}</p>}
         {carregando ? (

@@ -62,3 +62,19 @@
   .admin-select { width: 100%; }
   .admin-select-item { padding: 12px; }
 }
+
+/* Seletor de seção + ação principal da página (ex.: "Novo usuário") na mesma linha */
+.admin-cabecalho {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-5);
+}
+.admin-cabecalho .admin-select-wrap { margin-bottom: 0; }
+
+@media (max-width: 700px) {
+  .admin-cabecalho { flex-direction: column; align-items: stretch; }
+  .admin-acao .btn { width: 100%; }
+}

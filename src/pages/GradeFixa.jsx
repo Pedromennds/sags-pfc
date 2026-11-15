@@ -3,6 +3,7 @@ import { Plus, Trash2, UploadCloud, Send } from 'lucide-react'
 import AdminLayout from '../components/admin/AdminLayout'
 import { ApiError, blocosApi, horariosApi, reservasApi, salasApi } from '../lib/api'
 import { useToast } from '../context/ToastContext'
+import { hhmm } from '../lib/tempoUtil'
 import './grade-fixa.css'
 
 const diasSemana = [
@@ -199,7 +200,7 @@ export default function GradeFixa() {
                     <td>
                       <select value={linha.horarioId} onChange={(e) => atualizarLinha(linha.id, 'horarioId', e.target.value)}>
                         <option value="">Selecione</option>
-                        {horarios.map((h) => <option key={h.id} value={h.id}>{h.inicio}–{h.fim}</option>)}
+                        {horarios.map((h) => <option key={h.id} value={h.id}>{hhmm(h.inicio)}–{hhmm(h.fim)}</option>)}
                       </select>
                     </td>
                     <td><input value={linha.codigoMateria} placeholder="ESW202" onChange={(e) => atualizarLinha(linha.id, 'codigoMateria', e.target.value)} /></td>

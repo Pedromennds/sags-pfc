@@ -15,6 +15,11 @@ export function horasUteisDesde(dataISO) {
   return horas
 }
 
+// A API devolve horários com segundos ("07:10:00"); a tela mostra só hora e minuto ("07:10").
+export function hhmm(horario) {
+  return horario ? horario.slice(0, 5) : ''
+}
+
 export function formatarEspera(horas) {
   if (horas < 1) return 'menos de 1h'
   if (horas < 24) return `${horas}h úteis`

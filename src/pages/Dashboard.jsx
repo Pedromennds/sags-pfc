@@ -67,13 +67,13 @@ export default function Dashboard() {
 function CardsUsuarioComum({ reservas }) {
   const confirmadas = reservas.filter((r) => r.status === 'confirmada').length
   const pendentes = reservas.filter((r) => r.status === 'pendente').length
-  const canceladas = reservas.filter((r) => r.status === 'cancelada').length
+  const canceladas = reservas.filter((r) => r.status === 'cancelada' || r.status === 'recusada').length
 
   return (
     <section className="dash-stats">
       <StatCard icon={CalendarCheck} numero={confirmadas} label="Reservas confirmadas" cor="laranja" />
       <StatCard icon={Clock3} numero={pendentes} label="Aguardando aprovação" cor="neutro" />
-      <StatCard icon={XCircle} numero={canceladas} label="Canceladas" cor="vermelho" />
+      <StatCard icon={XCircle} numero={canceladas} label="Canceladas ou recusadas" cor="vermelho" />
     </section>
   )
 }
@@ -105,7 +105,7 @@ function StatCard({ icon: Icon, numero, label, cor }) {
 }
 
 function PainelMinhasReservas({ reservas }) {
-  const proximas = reservas.filter((r) => r.status !== 'cancelada' && r.status !== 'concluida')
+  const proximas = reservas.filter((r) => !['cancelada', 'recusada', 'concluida'].includes(r.status))
 
   return (
     <div className="card dash-panel">

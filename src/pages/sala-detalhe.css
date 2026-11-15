@@ -56,9 +56,6 @@
 .sala-info-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .sala-info-tag {
   font-size: var(--fs-xs);
-  background: var(--color-surface-sunken);
-  padding: 4px 9px;
-  border-radius: 999px;
   color: var(--color-ink-soft);
 }
 
@@ -110,15 +107,6 @@
   justify-content: center;
   text-transform: uppercase;
   letter-spacing: .04em;
-}
-.hg-turno-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--color-primary-dark);
-  background: var(--color-primary-soft);
-  padding: 5px 10px;
-  margin: 6px 0 4px;
-  border-radius: var(--radius-sm);
 }
 .hg-hora {
   flex-direction: column;

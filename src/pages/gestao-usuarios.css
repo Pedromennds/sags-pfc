@@ -26,9 +26,6 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--color-ink-soft);
-  background: var(--color-surface-sunken);
-  padding: 5px 12px;
-  border-radius: 999px;
   white-space: nowrap;
   justify-self: start;
 }
@@ -36,10 +33,7 @@
 .gu-permissoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .gu-permissao-tag {
   font-size: var(--fs-xs);
-  background: var(--color-blue-soft);
   color: var(--color-blue);
-  padding: 4px 10px;
-  border-radius: 999px;
 }
 
 .gu-modal { max-width: 460px; }

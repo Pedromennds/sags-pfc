@@ -12,9 +12,10 @@ const filtros = [
   { id: 'pendente', label: 'Pendentes' },
   { id: 'concluida', label: 'Concluídas' },
   { id: 'cancelada', label: 'Canceladas' },
+  { id: 'recusada', label: 'Recusadas' },
 ]
 
-const statusLabel = { confirmada: 'Confirmada', pendente: 'Pendente', concluida: 'Concluída', cancelada: 'Cancelada' }
+const statusLabel = { confirmada: 'Confirmada', pendente: 'Pendente', concluida: 'Concluída', cancelada: 'Cancelada', recusada: 'Recusada' }
 const diaLabel = { seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' }
 
 export default function MinhasReservas() {

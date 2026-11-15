@@ -1,6 +1,3 @@
-/* Conteúdo limitado a 880px, mas alinhado à esquerda da coluna (junto do título) */
-.perfil-page > * { max-width: 880px; }
-
 .perfil-cabecalho {
   padding: var(--sp-5);
   display: flex;
@@ -24,7 +21,7 @@
 
 .perfil-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) 432px; /* "Dados pessoais" estica; "Alterar senha" mantém a largura */
   gap: var(--sp-4);
   align-items: start;
 }

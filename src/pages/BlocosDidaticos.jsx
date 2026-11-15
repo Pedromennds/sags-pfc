@@ -114,12 +114,14 @@ export default function BlocosDidaticos() {
   }
 
   return (
-    <AdminLayout secaoAtivaId="blocos">
-      <div className="as-toolbar">
+    <AdminLayout
+      secaoAtivaId="blocos"
+      acao={(
         <button className="btn btn-primary" onClick={abrirCriacao}>
           <Plus size={16} /> Novo bloco
         </button>
-      </div>
+      )}
+    >
 
       {erroLista && <p className="login-erro" role="alert">{erroLista}</p>}
       {carregando ? (

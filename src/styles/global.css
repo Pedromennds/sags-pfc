@@ -78,8 +78,6 @@ img { max-width: 100%; display: block; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -89,12 +87,13 @@ img { max-width: 100%; display: block; }
   border-radius: 50%;
   background: currentColor;
 }
-.badge-confirmada { background: var(--color-primary-soft); color: var(--color-primary-dark); }
-.badge-pendente { background: var(--color-amber-soft); color: var(--color-amber); }
-.badge-cancelada { background: var(--color-red-soft); color: var(--color-red); }
-.badge-concluida { background: var(--color-surface-sunken); color: var(--color-ink-soft); }
-.badge-manutencao { background: var(--color-slate-soft); color: var(--color-slate); }
-.badge-disponivel { background: var(--color-primary-soft); color: var(--color-primary-dark); }
+.badge-confirmada { color: var(--color-primary-dark); }
+.badge-pendente { color: var(--color-amber); }
+.badge-cancelada { color: var(--color-red); }
+.badge-concluida { color: var(--color-ink-soft); }
+.badge-recusada { color: var(--color-red); }
+.badge-manutencao { color: var(--color-slate); }
+.badge-disponivel { color: var(--color-primary-dark); }
 
 .btn {
   display: inline-flex;
@@ -270,11 +269,6 @@ img { max-width: 100%; display: block; }
   align-items: center;
   gap: 6px;
 }
-.reserva-modal-aviso.is-erro {
-  background: var(--color-red-soft);
-  color: var(--color-red);
-}
-.reserva-modal-aviso.is-erro svg { flex-shrink: 0; }
 
 .reserva-tipo-toggle {
   display: flex;
