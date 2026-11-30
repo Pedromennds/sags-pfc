@@ -42,6 +42,24 @@ export function proximaDataParaDia(diaId) {
   return data.toISOString().slice(0, 10)
 }
 
+const nomesDia = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
+
+// "04/12 (quinta-feira)" — data curta com o dia da semana
+export function rotuloData(dataISO) {
+  const d = new Date(`${dataISO}T00:00:00`)
+  const dia = String(d.getDate()).padStart(2, '0')
+  const mes = String(d.getMonth() + 1).padStart(2, '0')
+  return `${dia}/${mes} (${nomesDia[d.getDay()]})`
+}
+
+// Primeira data (YYYY-MM-DD) cujo horário ainda respeita a antecedência mínima de 48h
+export function primeiraDataValida(horaHHMM) {
+  const d = new Date(Date.now() + 48 * 60 * 60 * 1000)
+  const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  if (horasAteDataHora(iso(d), horaHHMM) < 48) d.setDate(d.getDate() + 1)
+  return iso(d)
+}
+
 // Horas corridas entre agora e uma data+hora específica (pode ser negativo se já passou).
 export function horasAteDataHora(dataISO, horaHHMM) {
   const [h, m] = horaHHMM.split(':').map(Number)

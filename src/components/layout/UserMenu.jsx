@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ChevronDown, UserCircle, Repeat, LogOut } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronDown, Repeat, LogOut } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import './user-menu.css'
 
@@ -55,9 +55,6 @@ export default function UserMenu() {
             <span>{usuarioAtual.email}</span>
             <span className="user-menu-papel">{usuarioAtual.papel}</span>
           </div>
-          <Link to="/perfil" className="user-menu-item" role="menuitem" onClick={() => setAberto(false)}>
-            <UserCircle size={16} /> Meu perfil
-          </Link>
           <button type="button" className="user-menu-item" role="menuitem" onClick={trocarDeUsuario}>
             <Repeat size={16} /> Entrar com outra conta
           </button>

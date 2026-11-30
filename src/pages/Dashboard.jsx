@@ -81,13 +81,22 @@ function CardsUsuarioComum({ reservas }) {
 function CardsAdministrador({ salas, reservas }) {
   const disponiveis = salas.filter((s) => s.status === 'disponivel').length
   const manutencao = salas.filter((s) => s.status === 'manutencao').length
-  const reservadas = reservas.filter((r) => r.status === 'confirmada').length
+  // Salas (não reservas) com ao menos uma reserva confirmada hoje: aula fixa do dia da semana ou avulsa na data
+  const agora = new Date()
+  const diaHoje = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][agora.getDay()]
+  const dataHoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`
+  const comReservaHoje = new Set(
+    reservas
+      .filter((r) => ['confirmada', 'concluida'].includes(r.status))
+      .filter((r) => (r.tipo === 'fixa' ? r.dia_semana === diaHoje : r.data === dataHoje))
+      .map((r) => r.sala),
+  ).size
 
   return (
     <section className="dash-stats">
-      <StatCard icon={DoorOpen} numero={disponiveis} label="Salas disponíveis" cor="laranja" />
+      <StatCard icon={DoorOpen} numero={disponiveis} label={`Salas disponíveis (de ${salas.length})`} cor="laranja" />
       <StatCard icon={Wrench} numero={manutencao} label="Em manutenção" cor="neutro" />
-      <StatCard icon={XCircle} numero={reservadas} label="Reservadas" cor="vermelho" />
+      <StatCard icon={CalendarCheck} numero={comReservaHoje} label="Com reserva hoje" cor="neutro" />
     </section>
   )
 }

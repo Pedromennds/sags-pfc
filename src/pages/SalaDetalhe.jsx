@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, Fragment } from 'react'
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ChevronLeft, Users, X, Projector, Snowflake, Wrench, FileDown } from 'lucide-react'
+import { ChevronLeft, Users, X, Projector, Snowflake, Wrench, FileDown, Plus } from 'lucide-react'
 import Topbar from '../components/layout/Topbar'
 import { ApiError, horariosApi, reservasApi, salasApi } from '../lib/api'
-import { proximaDataParaDia, horasAteDataHora, hhmm } from '../lib/tempoUtil'
+import { proximaDataParaDia, horasAteDataHora, hhmm, rotuloData, primeiraDataValida } from '../lib/tempoUtil'
 import { useToast } from '../context/ToastContext'
 import './sala-detalhe.css'
 
@@ -30,6 +30,11 @@ export default function SalaDetalhe() {
 
   const [selecionado, setSelecionado] = useState(null)
   const [form, setForm] = useState(formVazio)
+  // Aula fixa: um ou mais pares dia + horário cadastrados de uma vez
+  const [slots, setSlots] = useState([])
+  const proximoIdSlot = useRef(1)
+  // Resultado da consulta ao servidor: a sala está livre na data escolhida (solicitação avulsa)?
+  const [disp, setDisp] = useState({ estado: 'neutro' })
   const [enviando, setEnviando] = useState(false)
   const [erroForm, setErroForm] = useState('')
   const [exportando, setExportando] = useState(false)
@@ -77,6 +82,20 @@ export default function SalaDetalhe() {
     : null
   const antecedenciaInsuficiente = horasAntecedencia !== null && horasAntecedencia < ANTECEDENCIA_MINIMA_HORAS
 
+  // Pergunta ao servidor se a data escolhida está livre (aula fixa, outra solicitação, manutenção, bloqueio)
+  useEffect(() => {
+    if (!selecionado || form.tipo !== 'avulsa' || !form.data || !horarioSelecionado || antecedenciaInsuficiente) {
+      setDisp({ estado: 'neutro' })
+      return undefined
+    }
+    let cancelado = false
+    setDisp({ estado: 'verificando' })
+    reservasApi.disponibilidade({ sala: id, horario: horarioSelecionado.id, data: form.data })
+      .then((r) => { if (!cancelado) setDisp(r.disponivel ? { estado: 'livre' } : { estado: 'indisponivel', motivo: r.motivo }) })
+      .catch(() => { if (!cancelado) setDisp({ estado: 'neutro' }) })
+    return () => { cancelado = true }
+  }, [selecionado, form.tipo, form.data, horarioSelecionado, antecedenciaInsuficiente, id])
+
   if (carregando) {
     return (
       <>
@@ -101,21 +120,29 @@ export default function SalaDetalhe() {
   async function handleConfirmar() {
     setErroForm('')
     setEnviando(true)
-    const base = { sala: sala.id, horario: horarioSelecionado.id }
-    const payload = form.tipo === 'fixa'
-      ? { ...base, tipo: 'fixa', dia_semana: selecionado.diaId, codigo_materia: form.codigoMateria, nome_materia: form.nomeMateria, professor_responsavel: form.professorResponsavel }
-      : { ...base, tipo: 'avulsa', data: form.data, motivo: form.motivo }
-
     try {
-      const criada = await reservasApi.criar(payload)
       if (form.tipo === 'fixa') {
-        setReservasFixas((prev) => [...prev, criada])
-        mostrarToast('Aula fixa cadastrada na grade do semestre.', 'sucesso')
+        const criadas = await reservasApi.criarFixas({
+          sala: sala.id,
+          codigo_materia: form.codigoMateria,
+          nome_materia: form.nomeMateria,
+          professor_responsavel: form.professorResponsavel,
+          horarios: slots.map((s) => ({ dia_semana: s.diaId, horario: s.horarioId })),
+        })
+        setReservasFixas((prev) => [...prev, ...criadas])
+        mostrarToast(
+          criadas.length === 1
+            ? 'Aula fixa cadastrada na grade do semestre.'
+            : `Aula fixa cadastrada em ${criadas.length} horários da grade do semestre.`,
+          'sucesso',
+        )
       } else {
+        await reservasApi.criar({ sala: sala.id, horario: horarioSelecionado.id, tipo: 'avulsa', data: form.data, motivo: form.motivo })
         mostrarToast('Solicitação enviada. Você será avisado assim que houver uma decisão.', 'sucesso')
       }
       setSelecionado(null)
       setForm(formVazio)
+      setSlots([])
     } catch (e) {
       setErroForm(e instanceof ApiError ? e.message : 'Não foi possível enviar a reserva.')
     } finally {
@@ -126,7 +153,22 @@ export default function SalaDetalhe() {
   function fechar() {
     setSelecionado(null)
     setForm(formVazio)
+    setSlots([])
     setErroForm('')
+  }
+
+  function novoSlot(diaId, horarioId) {
+    return { id: proximoIdSlot.current++, diaId, horarioId }
+  }
+  function adicionarSlot() {
+    const ultimo = slots[slots.length - 1]
+    setSlots((prev) => [...prev, novoSlot(ultimo.diaId, ultimo.horarioId)])
+  }
+  function alterarSlot(slotId, campo, valor) {
+    setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, [campo]: valor } : s)))
+  }
+  function removerSlot(slotId) {
+    setSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.id !== slotId) : prev))
   }
 
   function clicarSlot(d, h, ocupacao) {
@@ -136,13 +178,46 @@ export default function SalaDetalhe() {
       return
     }
     setSelecionado({ diaId: d.id, horarioId: h.id })
+    setSlots([novoSlot(d.id, h.id)])
     setErroForm('')
     setForm((f) => ({ ...formVazio, tipo: f.tipo, data: proximaDataParaDia(d.id) }))
   }
 
-  const formValido = form.tipo === 'fixa'
-    ? form.codigoMateria.trim() && form.nomeMateria.trim() && form.professorResponsavel.trim()
-    : form.motivo.trim() && form.data && !antecedenciaInsuficiente
+  // Aula fixa: cada par dia + horário não pode estar ocupado na grade nem repetido no formulário
+  function problemaDoSlot(s, i) {
+    const d = diasSemana.find((x) => x.id === s.diaId)
+    const h = horarios.find((x) => x.id === s.horarioId)
+    const rotulo = `${d.label} ${hhmm(h.inicio)}–${hhmm(h.fim)}`
+    const ocupacao = ocupacoes[`${s.diaId}-${s.horarioId}`]
+    if (ocupacao) return `${rotulo} já está ocupado por ${ocupacao.nome_materia}.`
+    if (slots.findIndex((x) => x.diaId === s.diaId && x.horarioId === s.horarioId) !== i) return `${rotulo} foi adicionado mais de uma vez.`
+    return ''
+  }
+  const problemasSlots = slots.map(problemaDoSlot)
+
+  // O que ainda falta preencher (aparece acima do botão, que fica desabilitado enquanto houver pendência)
+  const faltas = (form.tipo === 'fixa'
+    ? [['código da matéria', form.codigoMateria], ['nome da matéria', form.nomeMateria], ['professor responsável', form.professorResponsavel]]
+    : [['data', form.data], ['motivo', form.motivo]]
+  ).filter(([, valor]) => !valor.trim()).map(([nome]) => nome)
+
+  // Aviso da data escolhida (solicitação avulsa): menos de 48h, indisponível ou livre
+  const quando = (form.tipo === 'avulsa' && form.data && horarioSelecionado)
+    ? `${rotuloData(form.data)} às ${hhmm(horarioSelecionado.inicio)}`
+    : ''
+  let avisoData = null
+  if (quando && antecedenciaInsuficiente) {
+    avisoData = { livre: false, texto: `Faltam menos de 48h para ${quando}. Escolha uma data a partir de ${rotuloData(primeiraDataValida(horarioSelecionado.inicio))}.` }
+  } else if (quando && disp.estado === 'indisponivel') {
+    avisoData = { livre: false, texto: `Indisponível em ${quando}. ${disp.motivo}` }
+  } else if (quando && disp.estado === 'livre') {
+    avisoData = { livre: true, texto: `Sala livre em ${quando}.` }
+  }
+
+  const bloqueado = form.tipo === 'fixa'
+    ? problemasSlots.some(Boolean)
+    : antecedenciaInsuficiente || disp.estado === 'indisponivel' || disp.estado === 'verificando'
+  const formValido = faltas.length === 0 && !bloqueado
 
   function handleExportar() {
     setExportando(true)
@@ -207,6 +282,7 @@ export default function SalaDetalhe() {
               <p><span className="legenda-dot legenda-ocupado" /> Ocupada (grade fixa)</p>
               <p><span className="legenda-dot legenda-selecionado" /> Selecionado</p>
             </div>
+            <p className="sala-info-nota">A grade mostra só as aulas fixas. Solicitações avulsas dependem da data: escolha a data no formulário para ver se o horário está livre.</p>
           </div>
 
           <div className={`card horario-grid-card ${emManutencao ? 'is-disabled' : ''}`}>
@@ -254,7 +330,9 @@ export default function SalaDetalhe() {
               <button className="btn-ghost reserva-modal-close" onClick={fechar}><X size={16} /></button>
             </div>
             <p className="reserva-modal-resumo">
-              Sala {sala.numero} · {diasSemana.find(d => d.id === selecionado.diaId)?.label} · {hhmm(horarioSelecionado?.inicio)}–{hhmm(horarioSelecionado?.fim)}
+              {form.tipo === 'fixa'
+                ? `Sala ${sala.numero}`
+                : `Sala ${sala.numero} · ${diasSemana.find(d => d.id === selecionado.diaId)?.label} · ${hhmm(horarioSelecionado?.inicio)}–${hhmm(horarioSelecionado?.fim)}`}
             </p>
 
             <div className="reserva-tipo-toggle">
@@ -286,7 +364,10 @@ export default function SalaDetalhe() {
                     onChange={(e) => setForm({ ...form, data: e.target.value })}
                   />
                 </div>
-                <p className="reserva-modal-aviso">Solicitações avulsas precisam ser feitas com no mínimo 48h de antecedência e passam por aprovação da PROGRAD.</p>
+                {avisoData && (
+                  <p className={`reserva-modal-status ${avisoData.livre ? 'is-livre' : 'is-bloqueado'}`} role="status">{avisoData.texto}</p>
+                )}
+                <p className="reserva-modal-aviso">Solicitações avulsas precisam ser feitas com no mínimo 48h de antecedência e passam por aprovação da Pró-Reitoria de Graduação (PROGRAD).</p>
                 <div className="field">
                   <label htmlFor="motivo">Motivo da solicitação</label>
                   <textarea
@@ -328,10 +409,34 @@ export default function SalaDetalhe() {
                     onChange={(e) => setForm({ ...form, professorResponsavel: e.target.value })}
                   />
                 </div>
+                <div className="reserva-slots">
+                  <p className="reserva-slots-titulo">Dias e horários da aula</p>
+                  <div>
+                  {slots.map((s) => (
+                    <div key={s.id} className="reserva-slot">
+                      <select value={s.diaId} onChange={(e) => alterarSlot(s.id, 'diaId', e.target.value)} aria-label="Dia da semana">
+                        {diasSemana.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                      </select>
+                      <select value={s.horarioId} onChange={(e) => alterarSlot(s.id, 'horarioId', Number(e.target.value))} aria-label="Horário">
+                        {horarios.map((h) => <option key={h.id} value={h.id}>{hhmm(h.inicio)}–{hhmm(h.fim)}</option>)}
+                      </select>
+                      <button type="button" className="btn-ghost reserva-slot-remover" onClick={() => removerSlot(s.id)} aria-label="Remover este dia e horário">
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ))}
+                  </div>
+                  <button type="button" className="reserva-slot-add" onClick={adicionarSlot}><Plus size={14} /> Adicionar outro dia e horário</button>
+                  {problemasSlots.some(Boolean) && (
+                    <p className="reserva-modal-status is-bloqueado" role="status">{problemasSlots.filter(Boolean).join(' ')}</p>
+                  )}
+                </div>
               </>
             )}
 
             {erroForm && <p className="login-erro" role="alert">{erroForm}</p>}
+
+            <p className="reserva-modal-falta" role="status">{faltas.length ? `Para enviar, preencha: ${faltas.join(', ')}.` : ''}</p>
 
             <div className="reserva-modal-actions">
               <button className="btn btn-secondary" onClick={fechar}>Cancelar</button>

@@ -4,7 +4,7 @@ export const secoesPrincipais = [
   { id: 'painel', label: 'Painel', to: '/painel', end: true },
   { id: 'salas', label: 'Salas', to: '/salas' },
   { id: 'minhas-reservas', label: 'Minhas reservas', to: '/minhas-reservas' },
-  { id: 'usuario', label: 'Usuário', to: '/perfil' },
+  { id: 'usuario', label: 'Perfil', to: '/perfil' },
   { id: 'solicitacoes', label: 'Solicitações', to: '/solicitacoes', permissoes: ['aprovar'] },
   {
     id: 'administracao',

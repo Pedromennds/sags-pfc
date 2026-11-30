@@ -210,6 +210,15 @@ export const reservasApi = {
   async criar(dados) {
     return request('/reservas/', { method: 'POST', body: dados })
   },
+  // Mesma aula fixa em vários dias/horários, tudo ou nada
+  async criarFixas(dados) {
+    return request('/reservas/fixas/', { method: 'POST', body: dados })
+  },
+  // A sala está livre para uma solicitação avulsa nessa data e horário?
+  async disponibilidade({ sala, horario, data }) {
+    const params = new URLSearchParams({ sala, horario, data })
+    return request(`/reservas/disponibilidade/?${params}`)
+  },
   async aprovar(id) {
     return request(`/reservas/${id}/aprovar/`, { method: 'POST' })
   },

@@ -80,7 +80,7 @@ export default function MinhasReservas() {
 
   return (
     <>
-      <Topbar title="Minhas solicitações" subtitle={carregando ? 'Carregando…' : `${reservas.length} reservas no total`} />
+      <Topbar title="Minhas reservas" subtitle={carregando ? 'Carregando…' : `${reservas.length} reservas no total`} />
       <div className="page-body">
         {erro && <p className="login-erro" role="alert">{erro}</p>}
         <div className="mr-filtros">
@@ -136,10 +136,9 @@ export default function MinhasReservas() {
                 </div>
               </div>
               <div className="mr-item-actions">
-                {(r.status === 'confirmada' || r.status === 'pendente') ? (
+                <span className={`badge badge-${r.status}`}><span className="badge-dot" />{statusLabel[r.status]}</span>
+                {(r.status === 'confirmada' || r.status === 'pendente') && (
                   <button className="mr-btn-cancelar" onClick={() => setReservaParaCancelar(r)}>Cancelar</button>
-                ) : (
-                  <span className={`badge badge-${r.status}`}><span className="badge-dot" />{statusLabel[r.status]}</span>
                 )}
               </div>
             </div>
