@@ -146,7 +146,7 @@ export default function GradeFixa() {
           <textarea
             className="gf-csv-textarea"
             rows={3}
-            placeholder={'205,seg,2,ESW202,Engenharia de Software II,Luanna Lobato\n109,ter,8,EDA101,Estrutura de Dados,Thiago Bittar'}
+            placeholder={'205,seg,2,ESW202,Engenharia de Software II,Ana Souza\n109,ter,8,EDA101,Estrutura de Dados,Carlos Lima'}
             value={csvTexto}
             onChange={(e) => setCsvTexto(e.target.value)}
           />
