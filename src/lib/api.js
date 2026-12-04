@@ -1,7 +1,3 @@
-// Cliente da API do sags-backend. Sem axios de propósito — é um dos
-// pontos que entram na comparação de bundle size do TCC, e fetch nativo
-// já resolve tudo que o projeto precisa aqui.
-
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
 const CHAVE_TOKEN = 'sags:token'
 
